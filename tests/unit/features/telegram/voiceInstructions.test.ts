@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import { dopiskGlosowki, instrukcjaGlosowek } from '@/features/telegram/voiceInstructions';
+import { dopiskGlosowki, instrukcjaGlosowek, jestPozaDomem, komunikatZmianyTrybu } from '@/features/telegram/voiceInstructions';
 
 describe('instrukcjaGlosowek', () => {
   let home: string;
@@ -55,5 +55,38 @@ describe('instrukcjaGlosowek', () => {
 
     expect(dopiskGlosowki(builtin, home)).toContain(`${most}${path.sep}glosowka-<6 losowych znaków>.txt`);
     expect(dopiskGlosowki({ ...builtin, telegramBridgeMode: 'external' }, home)).toBeNull();
+  });
+});
+
+describe('komunikatZmianyTrybu', () => {
+  let home: string;
+  let most: string;
+
+  beforeEach(() => {
+    home = fs.mkdtempSync(path.join(os.tmpdir(), 'plus-home-'));
+    most = path.join(home, '.claudian-plus', 'most');
+    fs.mkdirSync(most, { recursive: true });
+  });
+  afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
+
+  const builtin = { telegramBridgeEnabled: true, telegramBridgeMode: 'builtin', telegramBridgeDir: '' };
+
+  it('pierwszy odczyt i brak zmiany: nic nie wysyła', () => {
+    expect(komunikatZmianyTrybu(undefined, true, builtin, home)).toBeNull();
+    expect(komunikatZmianyTrybu(false, false, builtin, home)).toBeNull();
+  });
+
+  it('wyjście z domu: instrukcja głosówek z folderem mostu', () => {
+    // 19.11: flaga od 7:45, a tury budzone przez agentów w tle nie dostały sekcji promptu
+    fs.writeFileSync(path.join(most, 'poza-domem'), 'x');
+    expect(jestPozaDomem(builtin, home)).toBe(true);
+    const tekst = komunikatZmianyTrybu(false, true, builtin, home);
+    expect(tekst).toContain('[Tryb poza domem]');
+    expect(tekst).toContain(`${most}${path.sep}glosowka-`);
+  });
+
+  it('powrót do domu: odpowiedzi na czacie', () => {
+    expect(jestPozaDomem(builtin, home)).toBe(false);
+    expect(komunikatZmianyTrybu(true, false, builtin, home)).toContain('bez głosówek');
   });
 });

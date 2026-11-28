@@ -92,17 +92,6 @@ const localizedKeys = [
   'settings.codex.environment.name',
   'settings.codexSkills.noSkills',
   'settings.codexSubagents.noAgents',
-  'collab.access.managerCount',
-  'collab.access.makeManager',
-  'collab.access.makeMember',
-  'collab.access.completePromotion',
-  'collab.access.promotionPending',
-  'collab.access.cancelPromotion',
-  'collab.access.cancelManagerSuccession',
-  'collab.access.lastManagerRequired',
-  'collab.access.confirmPromote',
-  'collab.access.confirmDemote',
-  'collab.access.demoteHostUnchanged',
 ] as const;
 
 const staleBangBashDesc =
@@ -159,12 +148,12 @@ describe('locale files', () => {
     );
   });
 
-  it('uses the accepted legacy Host claim confirmation', () => {
-    expect(english['collab.host.legacyClaimConfirmation'])
-      .toBe('Use this device as the Host owner?');
+  // Collab usuniety z forka (ARCH-002, 11.11.2026) — jego teksty nie wracaja do tlumaczen.
+  it('has no Collab section', () => {
+    expect(Object.keys(english).filter(key => key.startsWith('collab.'))).toEqual([]);
   });
 
-  it('uses the accepted hosted-here label', () => {
-    expect(english['collab.host.hostedHere']).toBe('Hosted on this device');
+  it('has no Collab settings', () => {
+    expect(Object.keys(english).filter(key => /^settings\.(collab|tabs\.collab)/.test(key))).toEqual([]);
   });
 });

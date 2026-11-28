@@ -4,6 +4,8 @@
  * wiec ich zmiana w ustawieniach nie wymaga restartu klienta.
  */
 
+import { Notice } from 'obsidian';
+
 import { resolveAssistantName } from '../../core/types/settings';
 import { folderMostu, type MostTelegrama } from '../chat/services/ariTelefon';
 import { obsluzWiadomosc, tekstyMostu } from './bridgeRouter';
@@ -37,6 +39,12 @@ export class BuiltinBridge {
   constructor(private readonly settings: () => UstawieniaMostu, opcje: OpcjeKlienta = {}) {
     this.home = opcje.home;
     this.klient = new TelegramClient(opcje);
+    // Bez tego bot milkl do recznego przelaczenia mostu, a uzytkownik „poza domem” nie wiedzial (REL-004).
+    this.klient.poUtracieBlokady = () => {
+      this.zatrzymajSkrzynke();
+      new Notice('Bot stoi: blokadę mostu przejęło inne okno z tą wtyczką. Ponawiam co 30 s.');
+      this.ponowienie ??= window.setTimeout(() => { this.ponowienie = null; this.odswiez(); }, CO_ILE_PONOWIENIE_MS);
+    };
   }
 
   /** Woluj po starcie wtyczki i po kazdym zapisie ustawien; stan sam dopasowuje sie do ustawien. */

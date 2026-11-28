@@ -48,14 +48,12 @@ describe('Input styles', () => {
     expect(nativeInteractionRule).toContain('color: var(--text-normal);');
   });
 
-  it('keeps the expanded Collab control muted until interaction', () => {
-    const activeRule = historyCss.match(
-      /\.claudian-compact-collab-button\.is-active\s*{[^}]*}/,
-    )?.[0];
-    expect(activeRule).toContain('border: 0;');
-    expect(activeRule).toContain('background: transparent;');
-    expect(activeRule).toContain('box-shadow: none;');
-    expect(activeRule).toContain('color: var(--text-muted);');
+  // Kompaktowy przycisk i menu Collab usuniete razem z Collabem (ARCH-002).
+  it('has no compact Collab control styles', () => {
+    expect(historyCss).not.toContain('claudian-compact-collab');
+    expect(historyCss).not.toContain('claudian-nav-dropup-menu--surface');
+    expect(historyCss).not.toContain('claudian-sidebar-surface-replica');
+    expect(historyCss).not.toContain('claudian-sidebar-surface-track--paging');
   });
 
   it('lets the browser size the composer textarea from its content', () => {

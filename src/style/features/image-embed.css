@@ -11,12 +11,20 @@
   max-width: 100%;
   height: auto;
   border-radius: var(--radius-s);
-  cursor: pointer;
   transition: opacity 0.2s ease;
 }
 
 .claudian-embedded-image img:hover {
   opacity: 0.9;
+}
+
+/* Images in chat replies open a zoomable preview (MessageRenderer); linked images keep their link. */
+.claudian-text-block img {
+  cursor: zoom-in;
+}
+
+.claudian-text-block a img {
+  cursor: pointer;
 }
 
 /* When image is inline with text */

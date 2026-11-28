@@ -13,7 +13,7 @@ import * as path from 'path';
 import { type Readable, Transform } from 'stream';
 import { pipeline } from 'stream/promises';
 
-import { katalogNarzedzi } from './plusHome';
+import { katalogNarzedzi, plikGlosu } from './plusHome';
 import {
   type CoInstalowac, GLOSY, KATALOG, MODELE_MOWY, type Narzedzie, type NazwaGlosu, type NazwaModeluMowy,
 } from './voiceCatalog';
@@ -164,27 +164,66 @@ export async function zainstaluj(
   }
 }
 
+/**
+ * Wlasna komenda syntezy z `~/.claudian-plus/glos.json`, np.
+ * `{"komenda": ["python.exe", "say.py", "--file", "{tekst}", "--out", "{wav}"]}` — zastepuje Pipera
+ * z katalogu (wlasny glos, wlasne reguly wymowy). `{tekst}` = plik z tekstem, `{wav}` = plik wyjsciowy.
+ * Plik lezy poza vaultem celowo: ustawienie w vaulcie uruchamialoby program wskazany przez cudzy vault.
+ * Brak pliku = `null`; plik bledny rzuca, zeby glosowka nie poszla po cichu innym glosem.
+ */
+export function wlasnaKomenda(home?: string): string[] | null {
+  let surowe: string;
+  try {
+    surowe = fs.readFileSync(plikGlosu(home), 'utf8');
+  } catch {
+    return null;
+  }
+  let komenda: unknown = null;
+  try {
+    komenda = (JSON.parse(surowe) as { komenda?: unknown } | null)?.komenda;
+  } catch { /* blad nizej */ }
+  if (!Array.isArray(komenda) || komenda.length === 0
+    || !komenda.every((a): a is string => typeof a === 'string' && a !== '')
+    || !komenda.some((a) => a.includes('{wav}'))) {
+    throw new Error('glos.json: „komenda” ma byc tablica napisow z {wav} (i zwykle {tekst})');
+  }
+  return komenda;
+}
+
 /** Tekst -> plik OGG/Opus w katalogu tymczasowym; usuniecie pliku po wysylce nalezy do wolajacego. */
 export async function syntezuj(tekst: string, glos: string, home?: string): Promise<string> {
   const s = stan(home);
   if (!s.obslugiwane) throw new Error('Narzedzia glosu sa obslugiwane tylko na Windows x64');
   if (!tekst.trim()) throw new Error('Pusty tekst glosowki');
-  if (!(GLOSY as readonly string[]).includes(glos)) throw new Error(`Nieznany glos: ${glos}`);
-  if (!s.piper) throw new Error('Piper niezainstalowany');
+  const komenda = wlasnaKomenda(home);
+  let piper: { exe: string; model: string } | null = null;
+  if (!komenda) {
+    if (!(GLOSY as readonly string[]).includes(glos)) throw new Error(`Nieznany glos: ${glos}`);
+    if (!s.piper) throw new Error('Piper niezainstalowany');
+    const model = s.glosy[glos as NazwaGlosu];
+    if (!model) throw new Error(`Glos ${glos} niezainstalowany`);
+    piper = { exe: s.piper, model };
+  }
   if (!s.ffmpeg) throw new Error('ffmpeg niezainstalowany');
-  const model = s.glosy[glos as NazwaGlosu];
-  if (!model) throw new Error(`Glos ${glos} niezainstalowany`);
   const baza = path.join(os.tmpdir(), `claudian-plus-${randomUUID()}`);
+  const txt = `${baza}.txt`;
   const wav = `${baza}.wav`;
   const ogg = `${baza}.ogg`;
   try {
-    await uruchom(s.piper, ['--model', model, '--output_file', wav], tekst);
+    if (komenda) {
+      fs.writeFileSync(txt, tekst, 'utf8');
+      const [exe, ...args] = komenda.map((a) => a.split('{tekst}').join(txt).split('{wav}').join(wav));
+      await uruchom(exe, args);
+    } else if (piper) {
+      await uruchom(piper.exe, ['--model', piper.model, '--output_file', wav], tekst);
+    }
     await uruchom(s.ffmpeg, ['-y', '-loglevel', 'error', '-i', wav, '-c:a', 'libopus', '-b:a', '32k', ogg]);
     return ogg;
   } catch (err) {
     fs.rmSync(ogg, { force: true });
     throw err;
   } finally {
+    fs.rmSync(txt, { force: true });
     fs.rmSync(wav, { force: true });
   }
 }

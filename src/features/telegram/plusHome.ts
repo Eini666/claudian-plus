@@ -16,7 +16,9 @@ export interface SekretyTelegrama {
 
 export const katalogPlus = (home: string = os.homedir()): string => path.join(home, '.claudian-plus');
 export const plikSekretow = (home?: string): string => path.join(katalogPlus(home), 'telegram.json');
-export const katalogNarzedzi = (home?: string): string => path.join(katalogPlus(home), 'bin');
+/** Wlasna komenda syntezy glosu (`voiceTools.wlasnaKomenda`). */
+export const plikGlosu = (home?: string): string => path.join(katalogPlus(home), 'glos.json');
+export const katalogNarzedzi =(home?: string): string => path.join(katalogPlus(home), 'bin');
 export const domyslnyFolderMostu = (home?: string): string => path.join(katalogPlus(home), 'most');
 export const plikBlokadyMostu = (home?: string): string => path.join(katalogPlus(home), 'most.lock');
 

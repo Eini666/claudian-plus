@@ -17,6 +17,8 @@ która przydaje się przy codziennej pracy z Claude Code po polsku. Opis orygina
 - Bazą jest Claudian `2.2.6` — nowszych zmian upstreamu tu nie ma, poza funkcjami przeniesionymi
   ręcznie (są w liście zmian).
 - **Nie ma trybu Collab.** Upstream przeniósł go do osobnej wtyczki; Claudian Plus go nie zawiera.
+- **Tylko Claude.** Od `1.1.0` bundel zawiera wyłącznie dostawcę Claude; Codex, OpenCode, Grok i Pi zostają
+  w źródłach, ale nie trafiają do `main.js`.
 - Prompt systemowy to pełny preset Claude Code zamiast własnego promptu wtyczki (niżej).
 
 ## Co dodaje
@@ -218,6 +220,19 @@ Register-ScheduledTask -TaskName 'Konta Claude Code' -Action $action -Trigger $t
 ## Lista zmian
 
 Od `1.0.0` Claudian Plus ma własne numery wersji. Wcześniejsze wydania miały numery `2.2.6-plus.N`.
+
+**1.1.0** (2026-11-28):
+- Podgląd obrazka z przybliżaniem i przesuwaniem (kółko myszy, szczypanie, podwójny klik, przeciąganie,
+  `+` / `-` / `0`, strzałki); podgląd otwierają też obrazki w odpowiedziach (port z upstream `2.3.48`).
+- Zadania pomocnicze (tytuły, podpowiedzi) nie mogą już wywoływać narzędzi MCP (port z upstream `2.3.48`).
+- Claude Agent SDK `0.3.226` → `0.3.322`.
+- Przełącznik kont: gdy Claude Code odmówi tury z powodu limitu planu, wtyczka przełącza na wolne konto
+  i wznawia turę; agenci w tle czekają na reset zamiast kończyć się błędem.
+- Telegram: własna komenda głosu w `~/.claudian-plus/glos.json` (`{tekst}`, `{wav}`) zamiast wbudowanych
+  głosów Pipera; przełącznik „poza domem” dociera do kart w trakcie pracy i z agentami w tle.
+- Obrazki ze zdalnych adresów w odpowiedziach są pokazywane jako link i nie ładują się same.
+- Most Telegrama: utrata blokady pokazuje komunikat i ponawia próbę co 30 s.
+- W bundlu tylko dostawca Claude (`main.js` 3,4 → 3,1 MB).
 
 **1.0.0** (2026-11-11) — ten sam kod co `2.2.6-plus.10`, z nowym numerem: poprawki bezpieczeństwa
 opisane wyżej, nowsze `zod` i `@modelcontextprotocol/sdk`, usunięty Collab (`main.js` 5,7 → 3,4 MB).

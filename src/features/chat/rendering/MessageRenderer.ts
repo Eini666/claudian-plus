@@ -28,7 +28,7 @@ import { processFileLinks, registerFileLinkHandler } from '../../../utils/fileLi
 import { replaceImageEmbedsWithHtml } from '../../../utils/imageEmbed';
 import { stripLegacyInterruptIndicator } from '../../../utils/interrupt';
 import { processCodeLinks } from '../../../utils/linkActions';
-import { escapeRawHtmlTags } from '../../../utils/markdownHtml';
+import { escapeRawHtmlTags, linkRemoteImages } from '../../../utils/markdownHtml';
 import {
   escapeMathDelimitersForStreaming,
   normalizeLatexMathDelimiters,
@@ -117,15 +117,18 @@ export class MessageRenderer {
 
     // Register delegated click handler for file links
     this.removeFileLinkHandler = registerFileLinkHandler(this.app, this.messagesEl);
+    this.messagesEl.addEventListener('click', this.onReplyImageClick);
   }
 
   /** Sets the messages container element. */
   setMessagesEl(el: HTMLElement): void {
     this.removeFileLinkHandler();
+    this.messagesEl.removeEventListener('click', this.onReplyImageClick);
     this.messagesEl = el;
     this.removeFileLinkHandler = this.isDisposed
       ? () => {}
       : registerFileLinkHandler(this.app, this.messagesEl);
+    if (!this.isDisposed) this.messagesEl.addEventListener('click', this.onReplyImageClick);
   }
 
   dispose(): void {
@@ -133,6 +136,7 @@ export class MessageRenderer {
     this.isDisposed = true;
     this.cancelLayoutScroll();
     this.imagePreviewModal.close();
+    this.messagesEl.removeEventListener('click', this.onReplyImageClick);
     this.removeFileLinkHandler();
     this.removeFileLinkHandler = () => {};
     this.liveMessageEls.clear();
@@ -756,6 +760,25 @@ export class MessageRenderer {
   }
 
   /**
+   * Opens images rendered inside replies (`![[...]]` embeds, vault embeds, `![](url)`) in the
+   * zoomable preview. One delegated handler covers every render path, including embeds Obsidian
+   * loads after the Markdown render. Linked images, controls and diagrams keep their own action.
+   */
+  private readonly onReplyImageClick = (event: MouseEvent): void => {
+    if (this.isDisposed) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.tagName !== 'IMG' || !target.closest('.claudian-text-block')) return;
+    if (target.closest('a, button, .claudian-mermaid, .mermaid, [class*="block-language-"]')) return;
+    const image = target as HTMLImageElement;
+    const src = image.currentSrc || image.src;
+    if (!src) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const name = image.alt || image.closest('.internal-embed')?.getAttribute('src') || 'Image';
+    this.imagePreviewModal.open(this.messagesEl.ownerDocument ?? window.document, { src, name });
+  };
+
+  /**
    * Shows full-size image in modal overlay.
    */
   showFullImage(image: ImageAttachment): void {
@@ -795,7 +818,7 @@ export class MessageRenderer {
       // Escape user-authored HTML first so placeholders like <meta-name> render
       // as plain text. Trusted plugin markup (image embeds) is injected only
       // after this step, otherwise it would be escaped too.
-      const safeMarkdown = escapeRawHtmlTags(renderMarkdown);
+      const safeMarkdown = linkRemoteImages(escapeRawHtmlTags(renderMarkdown));
       const displayOnlyCodeFences = prepareDisplayOnlyCodeFences(safeMarkdown);
       const processedMarkdown = replaceImageEmbedsWithHtml(
         displayOnlyCodeFences.markdown,

@@ -41,6 +41,30 @@ export function instrukcjaGlosowek(settings: MostTelegrama, home?: string): stri
   return dir ? tekstInstrukcji(dir) : null;
 }
 
+/** Czy flaga `poza-domem` jest ustawiona (most wbudowany, wlaczony). */
+export function jestPozaDomem(settings: MostTelegrama, home?: string): boolean {
+  return folderGlosowek(settings, home) !== null;
+}
+
+/**
+ * Wiadomosc do pracujacej karty po przelaczeniu trybu albo `null` (pierwszy odczyt, bez zmiany).
+ * Sekcja promptu systemowego nie dociera do procesu w trakcie pracy: tury budzone przez
+ * powiadomienia agentow w tle startuje samo CLI, bez nowego zapytania (19.11).
+ */
+export function komunikatZmianyTrybu(
+  poprzednio: boolean | undefined,
+  teraz: boolean,
+  settings: MostTelegrama,
+  home?: string,
+): string | null {
+  if (poprzednio === undefined || poprzednio === teraz) return null;
+  if (!teraz) {
+    return '[Tryb domowy] Użytkownik wrócił i widzi ekran — od teraz odpowiadaj na czacie, bez głosówek. Kontynuuj pracę.';
+  }
+  const dir = folderGlosowek(settings, home);
+  return dir ? `[Tryb poza domem] Użytkownik wyszedł i NIE widzi ekranu. Kontynuuj pracę.\n\n${tekstInstrukcji(dir)}` : null;
+}
+
 /**
  * Krotka instrukcja doklejana do wiadomosci `[Telegram]`. Sama sekcja promptu systemowego nie
  * wystarczyla w tescie na zywo 08.11 (model odpisal tekstem) — jak hook `telegram-glosowka`

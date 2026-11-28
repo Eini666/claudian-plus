@@ -1,11 +1,12 @@
 import * as childProcess from 'child_process';
 import { createHash } from 'crypto';
+import { EventEmitter } from 'events';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { Readable } from 'stream';
 
-import { katalogNarzedzi } from '@/features/telegram/plusHome';
+import { katalogNarzedzi, plikGlosu } from '@/features/telegram/plusHome';
 import type { Narzedzie } from '@/features/telegram/voiceCatalog';
 import { stan, syntezuj, zainstaluj } from '@/features/telegram/voiceTools';
 
@@ -114,6 +115,43 @@ describe('voiceTools', () => {
     await expect(syntezuj('Czesc', 'pl_PL-gosia-medium', home)).rejects.toThrow('Piper niezainstalowany');
     await expect(syntezuj('Czesc', '../../zly', home)).rejects.toThrow('Nieznany glos');
     expect(childProcess.spawn).not.toHaveBeenCalled();
+  });
+
+  it('glos.json: wlasna komenda zamiast Pipera, tekst przez plik; bledny plik rzuca', async () => {
+    const ffmpeg = path.join(katalogNarzedzi(home), 'ffmpeg', 'ffmpeg.exe');
+    fs.mkdirSync(path.dirname(ffmpeg), { recursive: true });
+    fs.writeFileSync(ffmpeg, 'atrapa');
+    const wywolania: { exe: string; args: string[]; tekst: string | null }[] = [];
+    (childProcess.spawn as jest.Mock).mockImplementation((exe: string, args: string[]) => {
+      const txt = args.find((a) => a.endsWith('.txt'));
+      wywolania.push({ exe, args, tekst: txt ? fs.readFileSync(txt, 'utf8') : null });
+      const child = Object.assign(new EventEmitter(), {
+        stderr: new EventEmitter(), stdin: { on: jest.fn(), end: jest.fn() }, kill: jest.fn(),
+      });
+      setImmediate(() => child.emit('close', 0, null));
+      return child;
+    });
+
+    fs.writeFileSync(plikGlosu(home), JSON.stringify({ komenda: ['py.exe', 'say.py', '--file', '{tekst}', '--out', '{wav}'] }));
+    // Glos spoza katalogu nie przeszkadza: wlasna komenda go nie uzywa
+    const ogg = await syntezuj('Czesc', 'cokolwiek', home);
+
+    expect(wywolania).toHaveLength(2);
+    const [mowa, konwersja] = wywolania;
+    expect(mowa.exe).toBe('py.exe');
+    expect(mowa.args.slice(0, 2)).toEqual(['say.py', '--file']);
+    expect(mowa.tekst).toBe('Czesc');
+    const wav = mowa.args[4];
+    expect(wav.endsWith('.wav')).toBe(true);
+    expect(konwersja.exe).toBe(ffmpeg);
+    expect(konwersja.args).toEqual(expect.arrayContaining([wav, ogg]));
+    expect(fs.existsSync(mowa.args[2])).toBe(false); // plik z tekstem posprzatany
+
+    fs.writeFileSync(plikGlosu(home), JSON.stringify({ komenda: ['py.exe', 'say.py'] }));
+    await expect(syntezuj('Czesc', 'pl_PL-gosia-medium', home)).rejects.toThrow('glos.json');
+    fs.writeFileSync(plikGlosu(home), '{zepsute');
+    await expect(syntezuj('Czesc', 'pl_PL-gosia-medium', home)).rejects.toThrow('glos.json');
+    expect(wywolania).toHaveLength(2);
   });
 
   it('inna platforma: nieobslugiwane, zero zapytan sieciowych', async () => {

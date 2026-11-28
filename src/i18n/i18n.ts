@@ -58,8 +58,6 @@ function loadTranslation(locale: Locale): TranslationDictionary | undefined {
       // eslint-disable-next-line @typescript-eslint/no-require-imports -- Keep bundled locale initialization lazy.
       return require('./locales/pt.json') as TranslationDictionary;
     case 'pl':
-      // Tłumaczenie częściowe: sekcja collab celowo pominięta, dla niej działa
-      // fallback per-klucz do en (patrz tFallback niżej).
       // eslint-disable-next-line @typescript-eslint/no-require-imports -- Keep bundled locale initialization lazy.
       return require('./locales/pl.json') as TranslationDictionary;
     default:

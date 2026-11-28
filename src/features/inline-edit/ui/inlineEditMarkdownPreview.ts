@@ -3,6 +3,7 @@ import { MarkdownRenderer } from 'obsidian';
 
 import { processFileLinks } from '../../../utils/fileLink';
 import { replaceImageEmbedsWithHtml } from '../../../utils/imageEmbed';
+import { linkRemoteImages } from '../../../utils/markdownHtml';
 import { normalizeLatexMathDelimiters } from '../../../utils/markdownMath';
 
 interface RenderInlineEditMarkdownPreviewOptions {
@@ -37,7 +38,7 @@ export async function renderInlineEditMarkdownPreview({
   emptyElement(container);
 
   try {
-    const normalizedMarkdown = normalizeLatexMathDelimiters(markdown);
+    const normalizedMarkdown = linkRemoteImages(normalizeLatexMathDelimiters(markdown));
     const processedMarkdown = replaceImageEmbedsWithHtml(normalizedMarkdown, app, {
       mediaFolder,
       sourcePath,

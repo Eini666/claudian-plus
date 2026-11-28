@@ -30,7 +30,7 @@ import type {
   FeatureTabManagerHost,
   TabWorkspaceStateDeliveryRegistration,
 } from '../FeatureHost';
-import { dopiskGlosowki } from '../telegram/voiceInstructions';
+import { dopiskGlosowki, jestPozaDomem, komunikatZmianyTrybu } from '../telegram/voiceInstructions';
 import type { HistoryConversationStatus } from './controllers/ConversationController';
 import { ConversationFindBar } from './controllers/ConversationFindBar';
 import { folderMostu, odbierzWiadomosc } from './services/ariTelefon';
@@ -135,6 +135,7 @@ export class ClaudianView extends ItemView {
   private viewLifecycleRevision = 0;
   private viewShutdownStarted = false;
   private telefonInterval?: number;
+  private ostatniTrybPozaDomem?: boolean;
 
   constructor(leaf: WorkspaceLeaf, plugin: FeatureHost) {
     super(leaf);
@@ -346,6 +347,7 @@ export class ClaudianView extends ItemView {
     if (this.telefonInterval === undefined && folderMostu(this.plugin.settings)) {
       this.telefonInterval = this.registerInterval(window.setInterval(() => {
         void this.wyslijZTelefonu();
+        void this.powiadomOZmianieTrybu();
       }, 5000));
     }
     this.initializeSessionSidebarLayout();
@@ -897,6 +899,27 @@ export class ClaudianView extends ItemView {
       await tab.controllers.inputController.sendMessage(dopisek
         ? { content, turnRequestOverride: { text: `${content}\n\n${dopisek}` } }
         : { content });
+    }
+  }
+
+  /**
+   * Przelaczenie „w domu / poza domem" (toolbar, bot, dowolny program) → wiadomosc do aktywnej
+   * karty i do kart, ktore pracuja: tura w toku albo agenci w tle.
+   */
+  private async powiadomOZmianieTrybu(): Promise<void> {
+    if (!this.tabManager || !this.plugin.telegramBridge.klient.dziala) return;
+    const teraz = jestPozaDomem(this.plugin.settings);
+    const tekst = komunikatZmianyTrybu(this.ostatniTrybPozaDomem, teraz, this.plugin.settings);
+    this.ostatniTrybPozaDomem = teraz;
+    if (!tekst) return;
+    const content = teraz ? '[Tryb poza domem]' : '[Tryb domowy]';
+    const aktywna = this.tabManager.getActiveTab();
+    for (const tab of this.tabManager.getAllTabs()) {
+      // Aktywna karta zawsze: zmiana trybu nie restartuje procesu, wiec ciepla bezczynna
+      // karta nie dostalaby nowej sekcji promptu (19.11).
+      const pracuje = tab.state.isStreaming || tab.services.subagentManager.hasActiveAsyncSubagents();
+      if (tab !== aktywna && !pracuje) continue;
+      await tab.controllers.inputController.sendMessage({ content, turnRequestOverride: { text: tekst } });
     }
   }
 

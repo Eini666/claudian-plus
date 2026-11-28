@@ -17,6 +17,8 @@ a layer that helps in day-to-day work with Claude Code. Original plugin descript
 - Based on Claudian `2.2.6` — newer upstream changes are not included, except features ported by hand
   (listed in the changelog).
 - **Collab mode is removed.** Upstream moved it to a separate plugin; Claudian Plus does not ship it.
+- **Claude only.** Since `1.1.0` the build contains only the Claude provider; Codex, OpenCode, Grok and Pi
+  stay in the source but are not bundled.
 - The system prompt is Claude Code's full preset instead of the plugin's own (see below).
 
 ## What it adds
@@ -225,6 +227,19 @@ Register-ScheduledTask -TaskName 'Claude Code accounts' -Action $action -Trigger
 ## Changelog
 
 Claudian Plus has its own version numbers since `1.0.0`. Earlier releases were numbered `2.2.6-plus.N`.
+
+**1.1.0** (2026-11-28):
+- Image preview zooms and pans (mouse wheel, pinch, double-click, drag, `+` / `-` / `0`, arrow keys);
+  images in replies open the preview too (ported from upstream `2.3.48`).
+- Helper tasks (titles, suggestions) can no longer call MCP tools (ported from upstream `2.3.48`).
+- Claude Agent SDK `0.3.226` → `0.3.322`.
+- Account switcher: when Claude Code refuses a turn over the plan limit, the plugin switches to a free
+  account and resumes the turn; background agents wait for the reset instead of failing.
+- Telegram: your own voice command in `~/.claudian-plus/glos.json` (`{tekst}`, `{wav}`) instead of the
+  bundled Piper voices; the "away" switch reaches tabs that are working or have background agents.
+- Images from remote URLs in replies are shown as links and are not loaded by themselves.
+- Telegram bridge: a lost lock shows a message and retries every 30 s.
+- Only the Claude provider is bundled (`main.js` 3.4 → 3.1 MB).
 
 **1.0.0** (2026-11-11) — the same code as `2.2.6-plus.10`, renumbered:
 security fixes listed above, updated `zod` and `@modelcontextprotocol/sdk`, Collab removed

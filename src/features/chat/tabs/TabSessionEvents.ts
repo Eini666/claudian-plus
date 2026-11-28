@@ -15,6 +15,7 @@ import {
   providerOutputEventToStreamChunk,
 } from '../controllers/StreamController';
 import type { ChatExecutionEventContext } from '../execution/ChatExecutionCoordinator';
+import { switchAccountOnLimit } from '../services/limitAutoSwitch';
 import { markLimitReached } from '../services/limitWait';
 import { getTabProviderId } from './providerResolution';
 import { updatePlanModeUI } from './TabProviderState';
@@ -72,6 +73,8 @@ async function handleTabSessionEvent(
     // Pasek pokazuje blokade od razu, zamiast odczytu panelu sprzed kilku minut.
     const marked = markLimitReached(tab.state.planRateLimits, event.retryAt, Math.floor(Date.now() / 1000));
     if (marked) tab.state.planRateLimits = marked;
+    // Poza petla zdarzen: przerwanie tury czeka na koniec strumienia, ktory te zdarzenia emituje.
+    void switchAccountOnLimit(tab, plugin);
     return;
   }
 

@@ -1,5 +1,6 @@
 import {
   decide,
+  disposeTurnNotifier,
   extractErrorMessage,
   firstLine,
   notifyTurn,
@@ -160,6 +161,22 @@ describe('przerwanie i powrot do spoczynku', () => {
     expect(seen[seen.length - 1]).toBeNull();
 
     off();
+    jest.useRealTimers();
+  });
+
+  it('disposeTurnNotifier przy wylaczeniu wtyczki kasuje zegar i sluchaczy', () => {
+    jest.useFakeTimers();
+    const seen: (TurnSignal | null)[] = [];
+    subscribeTurn(signal => { seen.push(signal); });
+    notifyTurn({ kind: 'finished', text: 'gotowe' });
+    expect(jest.getTimerCount()).toBe(1);
+
+    disposeTurnNotifier();
+    expect(jest.getTimerCount()).toBe(0);
+    const before = seen.length;
+    notifyTurn({ kind: 'working' });
+    expect(seen).toHaveLength(before);
+
     jest.useRealTimers();
   });
 

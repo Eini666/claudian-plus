@@ -348,6 +348,15 @@ export function notifyActivity(signal: TurnSignal): void {
   notifyTurn(signal);
 }
 
+/** `onunload` wtyczki: zegar spoczynku, nasluch fokusu okna i sluchacze nie moga przezyc wylaczenia. */
+export function disposeTurnNotifier(): void {
+  cancelRest();
+  shared?.dispose();
+  shared = undefined;
+  subscribers.clear();
+  lastSignal = null;
+}
+
 /** Jeden na okno — kilka kart rozmow dzieli ten sam pasek zadan. */
 export function notifyTurn(signal: TurnSignal): void {
   try {

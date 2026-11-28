@@ -347,11 +347,14 @@ export class PermissionToggle {
 export class AwayToggle {
   private readonly toggleEl: HTMLElement;
   private readonly labelEl: HTMLElement;
-  private readonly flaga: string;
   private readonly intervalId: number;
 
-  constructor(parentEl: HTMLElement, bridgeDir: string, assistantName?: unknown) {
-    this.flaga = flagaPozaDomem(bridgeDir);
+  /**
+   * Folder czytany przy kazdym odswiezeniu, nie raz: po zmianie trybu albo folderu mostu
+   * w ustawieniach otwarta karta pilnowala flagi w starym folderze i „wychodzę" z telefonu
+   * nie ruszalo przelacznika (16.11).
+   */
+  constructor(parentEl: HTMLElement, private readonly bridgeDir: () => string | null, assistantName?: unknown) {
     const container = parentEl.createDiv({ cls: 'claudian-permission-toggle claudian-away-toggle' });
     container.setAttr(
       'title',
@@ -361,8 +364,15 @@ export class AwayToggle {
     this.toggleEl = container.createDiv({ cls: 'claudian-toggle-switch' });
     this.toggleEl.addEventListener('click', () => {
       try {
-        if (fs.existsSync(this.flaga)) fs.unlinkSync(this.flaga);
-        else fs.writeFileSync(this.flaga, new Date().toISOString());
+        const flaga = this.flaga();
+        if (!flaga) throw new Error('most Telegrama jest wyłączony');
+        if (fs.existsSync(flaga)) {
+          fs.unlinkSync(flaga);
+        } else {
+          // Folder domyslny mostu wbudowanego powstaje dopiero przy pierwszej wiadomosci
+          fs.mkdirSync(path.dirname(flaga), { recursive: true });
+          fs.writeFileSync(flaga, new Date().toISOString());
+        }
       } catch (e) {
         new Notice(`Nie przełączyłam trybu: ${(e as Error).message}`);
       }
@@ -372,8 +382,14 @@ export class AwayToggle {
     this.intervalId = window.setInterval(() => this.updateDisplay(), 5000);
   }
 
+  private flaga(): string | null {
+    const dir = this.bridgeDir();
+    return dir ? flagaPozaDomem(dir) : null;
+  }
+
   updateDisplay(): void {
-    const away = fs.existsSync(this.flaga);
+    const flaga = this.flaga();
+    const away = flaga !== null && fs.existsSync(flaga);
     this.toggleEl.toggleClass('active', away);
     this.labelEl.setText(away ? 'POZA DOMEM' : 'W DOMU');
   }
@@ -1449,8 +1465,9 @@ export function createInputToolbar(
   // Obie kontrolki trybu stoja w pasku; kazda chowa sie, gdy provider karty jej nie obsluguje.
   const permissionModeMenu = new PermissionModeMenu(parentEl, callbacks);
   // Most wyłączony albo bez folderu = brak przełącznika.
-  const bridgeDir = folderMostu(settings);
-  const awayToggle = bridgeDir ? new AwayToggle(parentEl, bridgeDir, settings.assistantName) : null;
+  const awayToggle = folderMostu(settings)
+    ? new AwayToggle(parentEl, () => folderMostu(callbacks.getSettings()), settings.assistantName)
+    : null;
   const app = callbacks.getApp?.();
   const environmentSelector = app ? new EnvironmentSelector(parentEl, app) : null;
   const modeSelector = new ModeSelector(parentEl, callbacks);

@@ -146,10 +146,32 @@ describe('ImagePreviewModal', () => {
     overlayModal.open(overlayHarness.ownerDocument, IMAGE);
     const removeBackgroundOverlay = jest.spyOn(overlayHarness.overlayEl, 'remove');
     const overlayClick = overlayHarness.overlayEl._eventListeners.get('click')?.[0];
-    overlayClick?.({ target: overlayHarness.overlayEl.children[0] });
+    // The image itself never dismisses; the full-screen stage around it is backdrop.
+    overlayClick?.({ target: overlayHarness.overlayEl.children[0].children[0] });
     expect(removeBackgroundOverlay).not.toHaveBeenCalled();
     overlayClick?.({ target: overlayHarness.overlayEl });
     expect(removeBackgroundOverlay).toHaveBeenCalledTimes(1);
+
+    const stageHarness = createDocumentHarness();
+    new ImagePreviewModal().open(stageHarness.ownerDocument, IMAGE);
+    const removeStageOverlay = jest.spyOn(stageHarness.overlayEl, 'remove');
+    stageHarness.overlayEl._eventListeners.get('click')?.[0]({ target: stageHarness.overlayEl.children[0] });
+    expect(removeStageOverlay).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens a vault image source and claims unmodified zoom keys only', () => {
+    const harness = createDocumentHarness();
+    new ImagePreviewModal().open(harness.ownerDocument, { src: 'app://vault/shot.png', name: 'shot.png' });
+    const imageEl = harness.overlayEl.children[0].children[0];
+    expect(imageEl.getAttribute('src')).toBe('app://vault/shot.png');
+
+    const zoomKey = { key: '+', ctrlKey: false, metaKey: false, altKey: false, preventDefault: jest.fn(), stopPropagation: jest.fn() };
+    harness.listeners.get('keydown')?.[0](zoomKey);
+    expect(zoomKey.preventDefault).toHaveBeenCalled();
+
+    const hostShortcut = { key: '0', ctrlKey: true, metaKey: false, altKey: false, preventDefault: jest.fn(), stopPropagation: jest.fn() };
+    harness.listeners.get('keydown')?.[0](hostShortcut);
+    expect(hostShortcut.preventDefault).not.toHaveBeenCalled();
   });
 
   it('does not restore a disconnected prior focus target', () => {

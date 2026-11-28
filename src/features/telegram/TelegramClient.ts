@@ -101,6 +101,8 @@ export class TelegramClient {
   private offset = 0;
   private parowanie: ((wynik: WynikParowania) => void) | null = null;
   private parowanieOd: { kod: string; od: number } | null = null;
+  /** Inna instancja przejela blokade mostu — klient juz stoi; wlasciciel decyduje, co dalej. */
+  poUtracieBlokady: (() => void) | null = null;
 
   constructor(opcje: OpcjeKlienta = {}) {
     this.home = opcje.home;
@@ -117,7 +119,11 @@ export class TelegramClient {
     if (!this.sekrety) return 'brak-tokenu';
     if (!this.zajmijBlokade()) return 'zajete';
     const stop$ = (this.stop$ = new AbortController());
-    this.odnowa = window.setInterval(() => { if (!this.zajmijBlokade()) this.stop(); }, ODNOWA_BLOKADY_MS);
+    this.odnowa = window.setInterval(() => {
+      if (this.zajmijBlokade()) return;
+      this.stop();
+      this.poUtracieBlokady?.();
+    }, ODNOWA_BLOKADY_MS);
     void this.petla(obsluga, stop$.signal);
     return 'dziala';
   }

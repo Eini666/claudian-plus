@@ -769,6 +769,22 @@ describe('createInputToolbar', () => {
         .filter((c: any) => c.hasClass('claudian-permission-toggle'))
         .map((c: any) => c.children[0].textContent);
       expect(labels).toContain('POZA DOMEM');
+
+      // Zmiana folderu mostu w ustawieniach: otwarta karta ma czytac flage z nowego miejsca
+      const inny = fs.mkdtempSync(path.join(os.tmpdir(), 'most-inny-'));
+      try {
+        callbacks.getSettings.mockReturnValue({ ...callbacks.getSettings(), telegramBridgeDir: inny });
+        toolbar.awayToggle!.updateDisplay();
+        const etykieta = (): string[] => parentEl.children
+          .filter((c: any) => c.hasClass('claudian-away-toggle'))
+          .map((c: any) => c.children[0].textContent);
+        expect(etykieta()).toEqual(['W DOMU']);
+        fs.writeFileSync(path.join(inny, 'poza-domem'), 'x');
+        toolbar.awayToggle!.updateDisplay();
+        expect(etykieta()).toEqual(['POZA DOMEM']);
+      } finally {
+        fs.rmSync(inny, { recursive: true, force: true });
+      }
       toolbar.awayToggle!.destroy();
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });

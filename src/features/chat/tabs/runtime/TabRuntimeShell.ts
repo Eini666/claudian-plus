@@ -65,7 +65,8 @@ export function buildTabRuntimeShell(
       limitWaitTimer = null;
     }
     const nowSeconds = Math.floor(Date.now() / 1000);
-    const wait = tab.state.isStreaming
+    // Agenci w tle tez czekaja na reset (CLI ponawia 429), choc tura juz sie skonczyla.
+    const wait = tab.state.isStreaming || tab.services.subagentManager.hasActiveAsyncSubagents()
       ? resolveLimitWait(tab.state.planRateLimits, tab.state.limitRetryAt, nowSeconds)
       : null;
     const label = wait ? (wait.resumesAt !== null ? formatResumeTime(wait.resumesAt) : '') : null;

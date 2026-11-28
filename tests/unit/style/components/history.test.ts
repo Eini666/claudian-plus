@@ -10,18 +10,13 @@ describe('Persistent sidebar surface pager styles', () => {
     );
   });
 
-  it('keeps the sidebar footer visible without overlaying or clipping content', () => {
+  // Bez Collaba (ARCH-002) kolumna nie ma przelacznika Sesje/Collab ani pagera.
+  it('keeps the sidebar without the removed Collab switcher and without clipping content', () => {
     const css = readFileSync(path.resolve('src/style/components/history.css'), 'utf8');
 
-    expect(css).toMatch(
-      /\.claudian-sidebar-surface-switcher\s*{[^}]*flex:\s*0 0 28px;/,
-    );
-    expect(css).toMatch(
-      /\.claudian-session-sidebar \.claudian-sidebar-surface-button::before\s*{[^}]*width:\s*6px;[^}]*height:\s*6px;/,
-    );
-    expect(css).not.toMatch(
-      /\.claudian-sidebar-surface-switcher\s*{[^}]*(?:position:\s*absolute|opacity:\s*0);/,
-    );
+    expect(css).not.toContain('claudian-sidebar-surface-switcher');
+    expect(css).not.toContain('claudian-sidebar-surface-button');
+    expect(css).not.toContain('claudian-collab-surface');
     expect(css).not.toMatch(
       /\.claudian-session-sidebar:has\([^}]*clip-path:/,
     );

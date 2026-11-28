@@ -206,6 +206,8 @@ const ariRobotWidgetJs = (await esbuild.build({
 const mainContext = await esbuild.context({
   entryPoints: ['src/main.ts'],
   define: {
+    // Tylko dostawca Claude w bundlu (ARCH-003) — src/providers/index.ts.
+    CLAUDIAN_ONLY_CLAUDE: 'true',
     ARI_ROBOT_WIDGET_JS: JSON.stringify(ariRobotWidgetJs),
     // Panel kont osadzony jako tekst — wtyczka zapisuje go do ~/.claudian-plus/accounts/ (panelFiles.ts).
     // Jak robot: w watch zmiana w tools/accounts/* wymaga restartu `npm run dev`.

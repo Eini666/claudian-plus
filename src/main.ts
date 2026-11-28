@@ -75,7 +75,7 @@ import { renderAriUi } from './features/chat/rendering/AriUi';
 import { RENDERED_FENCE_LANGUAGES } from './features/chat/rendering/DisplayOnlyCodeFences';
 import { disposeAriWidget } from './features/chat/services/AriWidget';
 import { isInactiveArchiveCandidate } from './features/chat/services/inactiveArchive';
-import { setAssistantNameSource } from './features/chat/services/TurnNotifier';
+import { disposeTurnNotifier, setAssistantNameSource } from './features/chat/services/TurnNotifier';
 import { SessionReadService } from './features/chat/session-tools/SessionReadService';
 import { type InlineEditContext, InlineEditModal } from './features/inline-edit/ui/InlineEditModal';
 import { ClaudianSettingTab } from './features/settings/ClaudianSettings';
@@ -356,6 +356,7 @@ export default class ClaudianPlugin extends Plugin {
     this.isUnloading = true;
     // Plywajace okno zyje poza drzewem Obsidiana — bez tego zostaje na wierzchu.
     disposeAriWidget();
+    disposeTurnNotifier();
     this.telegramBridge.stop();
     this.accountsPanel.stop();
     stopLocalPageServer();

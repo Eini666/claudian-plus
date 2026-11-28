@@ -150,21 +150,27 @@ export class ClaudeExecutionRequestEncoder {
     if (sessionTools && policy.allowedTools) {
       for (const name of SESSION_TOOL_NAMES) policy.allowedTools.add(name);
     }
+    const promptSettings = {
+      mediaFolder: settings.mediaFolder,
+      customPrompt: settings.systemPrompt,
+      vaultPath: sessionConfig.vaultWorkingDirectory,
+      userName: settings.userName,
+    };
     const systemPrompt = request.configuration.systemInstructions.kind === 'explicit'
       ? [
         request.configuration.systemInstructions.instructions.trim(),
         EXPLICIT_PROTOCOL_INSTRUCTIONS,
       ].filter(Boolean).join('\n\n')
-      : buildSystemPrompt({
-        mediaFolder: settings.mediaFolder,
-        customPrompt: settings.systemPrompt,
-        vaultPath: sessionConfig.vaultWorkingDirectory,
-        userName: settings.userName,
-      }, {
+      : buildSystemPrompt(promptSettings, {
         dynamicSections: request.configuration.systemInstructions.dynamicSections
           ? [...request.configuration.systemInstructions.dynamicSections]
           : undefined,
       });
+    // Sekcje dynamiczne (glosowki poza domem) nie restartuja procesu: restart zabija agentow
+    // w tle (19.11). Zmiane trybu w trakcie pracy przekazuje wiadomosc do karty (ClaudianView).
+    const restartPrompt = request.configuration.systemInstructions.kind === 'explicit'
+      ? systemPrompt
+      : buildSystemPrompt(promptSettings);
     const promptSuggestionsEnabled = settings.promptSuggestions !== false;
     const externalPaths = uniqueStrings([
       ...(request.context?.externalContextPaths ?? []),
@@ -280,7 +286,7 @@ export class ClaudeExecutionRequestEncoder {
       effort,
       sdkPermissionMode,
       restartKey: JSON.stringify({
-        systemPrompt,
+        systemPrompt: restartPrompt,
         tools: policy.tools,
         disallowedTools: options.disallowedTools,
         hooks: Boolean(policy.hooks),
@@ -389,9 +395,13 @@ function resolveToolPolicy(request: ProviderExecutionRequest): {
   allowedTools: Set<string> | null;
 } {
   switch (request.toolPolicy.kind) {
+    // `tools` limits built-in tools only; the hook also stops MCP tools, whatever the permission mode.
     case 'passive':
       return {
         tools: [],
+        hooks: {
+          PreToolUse: [createToolGateHook(() => false, 'Passive')],
+        },
         allowedTools: new Set(),
       };
     case 'read-only': {
@@ -399,7 +409,10 @@ function resolveToolPolicy(request: ProviderExecutionRequest): {
       return {
         tools: [...READ_ONLY_TOOLS],
         hooks: {
-          PreToolUse: [createReadOnlyHook()],
+          PreToolUse: [createToolGateHook(
+            toolName => isReadOnlyTool(toolName) || SESSION_TOOL_NAMES.includes(toolName),
+            'Read-only',
+          )],
         },
         allowedTools,
       };
@@ -419,7 +432,7 @@ function resolveToolPolicy(request: ProviderExecutionRequest): {
   }
 }
 
-function createReadOnlyHook(): HookCallbackMatcher {
+function createToolGateHook(isAllowed: (toolName: string) => boolean, policyLabel: string): HookCallbackMatcher {
   return {
     hooks: [async (hookInput) => {
       const record = hookInput as unknown as Record<string, unknown>;
@@ -427,7 +440,7 @@ function createReadOnlyHook(): HookCallbackMatcher {
         && typeof record.tool_name === 'string'
         ? record.tool_name
         : '';
-      if (isReadOnlyTool(toolName) || SESSION_TOOL_NAMES.includes(toolName)) {
+      if (isAllowed(toolName)) {
         return { continue: true };
       }
       return {
@@ -436,7 +449,7 @@ function createReadOnlyHook(): HookCallbackMatcher {
           hookEventName: 'PreToolUse' as const,
           permissionDecision: 'deny' as const,
           permissionDecisionReason:
-            `Read-only execution: tool "${toolName}" is not allowed.`,
+            `${policyLabel} execution: tool "${toolName}" is not allowed.`,
         },
       };
     }],

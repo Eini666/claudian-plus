@@ -21,7 +21,6 @@
     "lint:fix": "npm run lint:ts -- --fix && npm run lint:css -- --fix",
     "test": "node scripts/run-tests.js",
     "test:unit": "node scripts/run-jest.js",
-    "test:cross-platform-collab": "node scripts/run-cross-platform-collab-tests.js",
     "test:architecture": "node --test scripts/check-architecture-boundaries.test.mjs",
     "test:watch": "node scripts/run-jest.js --watch",
     "test:coverage": "node scripts/run-jest.js --coverage",
@@ -65,7 +64,7 @@
     "typescript": "^6.0.2"
   },
   "dependencies": {
-    "@anthropic-ai/claude-agent-sdk": "0.3.226",
+    "@anthropic-ai/claude-agent-sdk": "0.3.322",
     "@codemirror/commands": "6.10.0",
     "@codemirror/lang-markdown": "^6.5.2",
     "@codemirror/language": "^6.12.4",

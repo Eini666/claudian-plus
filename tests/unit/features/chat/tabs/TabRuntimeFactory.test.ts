@@ -760,7 +760,8 @@ describe('Tab provider execution ownership', () => {
     });
     const messagesEl = tab.dom.messagesEl as any;
 
-    expect(messagesEl.getEventListenerCount('click')).toBe(1);
+    // File links and reply-image previews each own one delegated listener.
+    expect(messagesEl.getEventListenerCount('click')).toBe(2);
     await destroyTab(tab);
     expect(messagesEl.getEventListenerCount('click')).toBe(0);
   });

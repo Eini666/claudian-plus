@@ -27,7 +27,7 @@ interface ParagraphContext {
 
 type ActiveListContext = Pick<ParagraphContext, 'blockquoteDepth' | 'listIndents'>;
 
-interface MarkdownSegment {
+export interface MarkdownSegment {
   text: string;
   transformable: boolean;
   fence?: MarkdownFenceOpening;
@@ -642,7 +642,7 @@ function splitInlineMarkdown(
   return {};
 }
 
-function splitMarkdown(markdown: string): MarkdownSegment[] {
+export function splitMarkdown(markdown: string): MarkdownSegment[] {
   const segments: MarkdownSegment[] = [];
   let fence: FenceState | null = null;
   let rawHtmlTag: string | null = null;

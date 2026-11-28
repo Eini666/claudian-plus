@@ -177,7 +177,6 @@
     "title": "Ustawienia Claudiana",
     "tabs": {
       "general": "Ogólne",
-      "collab": "Współpraca",
       "providers": "Dostawcy",
       "claude": "Claude",
       "codex": "Codex"
@@ -477,32 +476,6 @@
     "maxWarmAgentProcesses": {
       "name": "Maksimum sesji uruchomionych naraz",
       "desc": "Ile sesji agenta trzymać w gotowości (5–10). Starsze bezczynne wstrzymują się same i wracają przy użyciu."
-    },
-    "collabGitInstallation": {
-      "summary": "Pomoc przy konfiguracji Gita",
-      "requirement": "Współpraca w Claudianie wymaga natywnego Gita 2.38 lub nowszego na Twoim komputerze.",
-      "verify": "Poproś Claudiana, żeby sprawdził instalację:",
-      "prompt": "Sprawdź instalację Gita na tym komputerze.\n1. Napisz, czy Git jest zainstalowany, gdzie leży plik wykonywalny i jaka to wersja.\n2. Jeśli Gita nie ma, podpowiedz, jak go zainstalować na tym urządzeniu.\n3. Niczego nie instaluj ani nie zmieniaj."
-    },
-    "collabGitStatus": {
-      "checking": "Sprawdzam Gita…",
-      "available": "Znaleziono plik wykonywalny Gita",
-      "unavailable": "Nie znaleziono pliku wykonywalnego Gita"
-    },
-    "collabReadMore": "Przeczytaj więcej o trybie współpracy Claudiana",
-    "collabGitPath": {
-      "name": "Ścieżka do natywnego Gita",
-      "desc": "Opcjonalna pełna ścieżka do Gita dla trybu współpracy. Puste = wykryj automatycznie.",
-      "placeholder": "Wykryj Gita automatycznie"
-    },
-    "collabEnabled": {
-      "name": "Włącz współpracę",
-      "desc": "Włącz współpracę lokalną, odwołania do projektów wspólnych i środowisko agenta dla tego skarbca."
-    },
-    "collabProjectsFolder": {
-      "name": "Folder projektów",
-      "desc": "Folder w skarbcu na przyszłe projekty wspólne. Nie musisz go tworzyć — Claudian zrobi to przy pierwszym utworzeniu lub dołączeniu. Istniejące projekty zostają na miejscu.",
-      "placeholder": "workspace"
     },
     "enableDualPane": {
       "name": "Włącz widok dwupanelowy",

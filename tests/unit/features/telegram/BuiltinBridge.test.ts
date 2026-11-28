@@ -1,10 +1,13 @@
 import * as fs from 'fs';
+import { Notice } from 'obsidian';
 import * as os from 'os';
 import * as path from 'path';
 
 import { BuiltinBridge, type UstawieniaMostu } from '@/features/telegram/BuiltinBridge';
 import { katalogNarzedzi, zapiszSekrety } from '@/features/telegram/plusHome';
 import type { ObslugaTelegrama } from '@/features/telegram/TelegramClient';
+
+const mockNotice = Notice as unknown as jest.Mock;
 
 describe('BuiltinBridge', () => {
   let home: string;
@@ -61,6 +64,28 @@ describe('BuiltinBridge', () => {
     ustawienia.telegramBridgeEnabled = false;
     expect(most.odswiez()).toBe('wylaczony');
     expect(most.klient.dziala).toBe(false);
+  });
+
+  it('utrata blokady w trakcie pracy: komunikat i ponowienie, bot wraca po wygaśnięciu cudzej (REL-004)', () => {
+    jest.useFakeTimers();
+    try {
+      zapiszSekrety({ token: '1:x', chatId: 5 }, home);
+      const blokada = path.join(home, '.claudian-plus', 'most.lock');
+      expect(most.odswiez()).toBe('dziala');
+
+      // Druga instancja przejmuje blokadę; przy odnowie (30 s) nasz klient ją traci.
+      fs.writeFileSync(blokada, JSON.stringify({ pid: 1, wlasciciel: 'inna-instancja', ts: Date.now() + 60_000 }));
+      jest.advanceTimersByTime(30_000);
+      expect(most.klient.dziala).toBe(false);
+      expect(mockNotice).toHaveBeenCalledWith(expect.stringContaining('blokadę mostu'));
+
+      fs.writeFileSync(blokada, JSON.stringify({ pid: 1, wlasciciel: 'inna-instancja', ts: Date.now() - 120_000 }));
+      jest.advanceTimersByTime(30_000);
+      expect(most.klient.dziala).toBe(true);
+    } finally {
+      most.stop();
+      jest.useRealTimers();
+    }
   });
 
   it('świeża cudza blokada (Ctrl+R bez onunload): ponowienie po 30 s startuje bota, gdy wygaśnie', () => {
