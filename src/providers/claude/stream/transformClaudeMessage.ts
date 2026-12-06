@@ -619,7 +619,7 @@ export function* transformSDKMessage(
           isBlocked: true,
         });
       } else {
-        yield* transformCliSystemLine(message as unknown as Record<string, unknown>);
+        yield* transformCliSystemLine(message);
       }
       break;
 

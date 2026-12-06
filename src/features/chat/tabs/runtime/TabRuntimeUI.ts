@@ -316,6 +316,8 @@ function buildInputToolbar(
       });
     },
     getSettings: () => getTabSettingsSnapshot(shell, plugin),
+    getBackgroundWork: () => shell.executionCoordinator.backgroundWork,
+    onStopBackgroundTask: (taskId) => shell.executionCoordinator.stopBackgroundTask(taskId),
     getEnvironmentVariables: () => plugin.getActiveEnvironmentVariables(),
     onModelChange: async (model: string) => {
       const tab = runtimeRef.requirePublished();
@@ -518,6 +520,7 @@ function buildInputToolbar(
   options.registerCleanup('tab paste collapse', detachPasteCollapse);
   options.registerCleanup('tab plan limits meter', () => toolbarComponents.planLimitsMeter.destroy());
   options.registerCleanup('tab cache warmth pill', () => toolbarComponents.cacheWarmthPill.destroy());
+  options.registerCleanup('tab background tasks pill', () => toolbarComponents.backgroundTasksPill?.destroy());
   return toolbarComponents;
 }
 

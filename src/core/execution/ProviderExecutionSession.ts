@@ -32,6 +32,43 @@ export interface ProviderExecutionRun {
  * prevents later execution. Requested events are never duplicated through
  * the session-level listener channel.
  */
+export type BackgroundTaskKind = 'agent' | 'shell' | 'monitor' | 'workflow' | 'mcp' | 'other';
+
+export type BackgroundTaskStatus = 'pending' | 'running' | 'paused' | 'completed' | 'failed' | 'stopped';
+
+export interface BackgroundTaskView {
+  readonly id: string;
+  readonly kind: BackgroundTaskKind;
+  readonly description: string;
+  /** Typ agenta (`e2e-runner`, `general-purpose`) — tylko dla agentow. */
+  readonly agentType?: string;
+  /** Zadanie-rodzic, gdy uruchomil je inny agent w tle. */
+  readonly parentId?: string;
+  readonly status: BackgroundTaskStatus;
+  readonly startedAt: number;
+  readonly endedAt?: number;
+  /** Jednolinijkowy postep (agent) albo podsumowanie po zakonczeniu. */
+  readonly summary?: string;
+  readonly lastTool?: string;
+  readonly tokens?: number;
+  readonly toolUses?: number;
+  readonly error?: string;
+}
+
+/** Wybudzenie sesji zaplanowane przez `/loop`, CronCreate albo ScheduleWakeup. */
+export interface ScheduledWakeupView {
+  readonly id: string;
+  /** Wyrazenie cron, np. `*\/30 * * * *`. */
+  readonly schedule: string;
+  readonly recurring: boolean;
+  readonly prompt: string;
+}
+
+export interface BackgroundWorkSnapshot {
+  readonly tasks: readonly BackgroundTaskView[];
+  readonly wakeups: readonly ScheduledWakeupView[];
+}
+
 export interface ProviderExecutionSession {
   readonly providerId: ProviderId;
   readonly sessionInstanceId: string;
@@ -41,6 +78,10 @@ export interface ProviderExecutionSession {
   getStatus(): ProviderSessionStatus;
   /** True, gdy natywny proces wykonuje prace w tle, ktora zginie przy zwolnieniu sesji. */
   blocksIdleRelease?(): boolean;
+  /** Zadania w tle i zaplanowane wybudzenia procesu — do pigulki w pasku. */
+  getBackgroundWork?(): BackgroundWorkSnapshot;
+  /** Zatrzymuje jedno zadanie w tle (agent, powloka, Monitor). */
+  stopBackgroundTask?(taskId: string): Promise<void>;
   onEvent(listener: (event: ProviderSessionEvent) => void): () => void;
   dispose(): Promise<void>;
 }

@@ -228,6 +228,13 @@ Register-ScheduledTask -TaskName 'Claude Code accounts' -Action $action -Trigger
 
 Claudian Plus has its own version numbers since `1.0.0`. Earlier releases were numbered `2.2.6-plus.N`.
 
+**1.3.0** (2026-12-06):
+- Background work pill next to the account switcher: how many tasks run in the background and how many
+  wake-ups are scheduled. Click it for cards with time, tokens, tool count, a one-line progress note and
+  sub-agents; stop one task or all of them. Scheduled wake-ups (`/loop`, cron) are listed with a
+  readable schedule. Finished tasks stay visible for 2 minutes.
+- Background agents write a one-line progress note (`agentProgressSummaries`; a small, fast model writes it).
+
 **1.2.0** (2026-12-06):
 - A failed hook shows in the conversation with its name, exit code and error output (until now it was
   invisible in the plugin; the terminal showed it).

@@ -14,12 +14,12 @@ export {
   type ProviderBackgroundTurnStartedEvent,
   type ProviderCancelledEvent,
   type ProviderCitationsEvent,
+  type ProviderCompactingEvent,
   type ProviderContextCompactedEvent,
   type ProviderExecutionErrorCategory,
   type ProviderExecutionErrorEvent,
   type ProviderExecutionEvent,
   type ProviderExecutionEventScope,
-  type ProviderCompactingEvent,
   type ProviderModeChangedEvent,
   type ProviderNoticeEvent,
   type ProviderPlanRateLimitsEvent,
@@ -63,8 +63,13 @@ export {
   type ProviderToolPolicy,
 } from './ProviderExecutionRequest';
 export {
+  type BackgroundTaskKind,
+  type BackgroundTaskStatus,
+  type BackgroundTaskView,
+  type BackgroundWorkSnapshot,
   type ProviderExecutionRun,
   type ProviderExecutionSession,
+  type ScheduledWakeupView,
 } from './ProviderExecutionSession';
 export {
   type ProviderApprovalDecisionOption,

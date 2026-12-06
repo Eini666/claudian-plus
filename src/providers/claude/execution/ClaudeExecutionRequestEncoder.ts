@@ -101,6 +101,8 @@ export interface ClaudeEncodedExecutionRequest {
 export interface ClaudeExecutionRequestEncoderDeps {
   readonly host: ProviderHost;
   readonly pluginManager: AppPluginManager;
+  /** Wejscie hooka Stop — niesie wybudzenia sesji (`session_crons`) dla pigulki zadan. */
+  readonly onStopHook?: (input: { session_crons?: unknown }) => void;
 }
 
 export class ClaudeExecutionRequestEncoder {
@@ -226,7 +228,18 @@ export class ClaudeExecutionRequestEncoder {
         ? { additionalDirectories: externalPaths }
         : {}),
       ...(policy.tools !== undefined ? { tools: policy.tools } : {}),
-      ...(policy.hooks ? { hooks: policy.hooks } : {}),
+      hooks: {
+        ...(policy.hooks ?? {}),
+        // Tylko odczyt: lista wybudzen `/loop` i Cron nie przychodzi w strumieniu SDK.
+        Stop: [{
+          hooks: [async (hookInput) => {
+            this.deps.onStopHook?.(hookInput as { session_crons?: unknown });
+            return {};
+          }],
+        }],
+      },
+      // Jednolinijkowy postep agentow w tle (pigulka zadan); pisze go maly model z krotkich notatek.
+      agentProgressSummaries: true,
       // `tools` limits built-ins only, so MCP tools survive allow-list/read-only policies.
       ...(sessionTools
         ? {

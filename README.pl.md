@@ -221,6 +221,13 @@ Register-ScheduledTask -TaskName 'Konta Claude Code' -Action $action -Trigger $t
 
 Od `1.0.0` Claudian Plus ma własne numery wersji. Wcześniejsze wydania miały numery `2.2.6-plus.N`.
 
+**1.3.0** (2026-12-06):
+- Pigułka zadań w tle obok przełącznika konta: ile zadań pracuje w tle i ile wybudzeń jest zaplanowanych.
+  Po kliknięciu karty z czasem, tokenami, liczbą narzędzi, jednolinijkowym postępem i podagentami;
+  zatrzymanie jednego zadania albo wszystkich. Zaplanowane wybudzenia (`/loop`, cron) z czytelnym opisem
+  harmonogramu. Zakończone zadania widać jeszcze przez 2 minuty.
+- Agenci w tle piszą jednolinijkowy postęp (`agentProgressSummaries`; pisze go mały, szybki model).
+
 **1.2.0** (2026-12-06):
 - Padnięty hook widać w rozmowie: nazwa, kod wyjścia i treść błędu (dotąd we wtyczce był niewidoczny,
   pokazywał go tylko terminal).

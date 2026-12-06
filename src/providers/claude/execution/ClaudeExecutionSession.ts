@@ -7,6 +7,7 @@ import { randomUUID } from 'crypto';
 import { Notice } from 'obsidian';
 
 import {
+  type BackgroundWorkSnapshot,
   type ChatRewindMode,
   type ChatRewindPreview,
   type ChatRewindResult,
@@ -38,6 +39,7 @@ import { fromClaudeSDKPermissionMode, isClaudePermissionMode } from '../permissi
 import { executeClaudeRewind } from '../runtime/ClaudeRewindService';
 import { buildClaudeSDKUserMessage } from '../runtime/ClaudeUserMessageFactory';
 import { getClaudeState } from '../types/providerState';
+import { BackgroundTaskTracker } from './BackgroundTaskTracker';
 import { ClaudeExecutionEventNormalizer } from './ClaudeExecutionEventNormalizer';
 import {
   type ClaudeEncodedExecutionRequest,
@@ -131,6 +133,8 @@ ClaudeExecutionStrategySink {
   private disposed = false;
   /** Zywe zadania w tle procesu CLI (`background_tasks_changed`, REPLACE semantics). */
   private liveBackgroundTaskIds = new Set<string>();
+  /** Zadania w tle i wybudzenia do pigulki w pasku (stan z `task_*` i hooka Stop). */
+  private readonly backgroundTasks = new BackgroundTaskTracker();
   private readonly suppressedPersistentQueryTokens = new Set<number>();
   private readonly suppressedEphemeralQueryTokens = new Set<number>();
   private readonly pendingProviderStateDeletes = new Set<string>();
@@ -177,6 +181,7 @@ ClaudeExecutionStrategySink {
     this.encoder = new ClaudeExecutionRequestEncoder({
       host,
       pluginManager: services.pluginManager,
+      onStopHook: (input) => this.handleStopHookInput(input),
     });
     this.interactionHandler = new ClaudeInteractionHandler({
       interactionPort: config.interactionPort,
@@ -364,6 +369,19 @@ ClaudeExecutionStrategySink {
     return this.liveBackgroundTaskIds.size > 0;
   }
 
+  getBackgroundWork(): BackgroundWorkSnapshot {
+    return this.backgroundTasks.snapshot(Date.now());
+  }
+
+  async stopBackgroundTask(taskId: string): Promise<void> {
+    await this.nativeQuery?.stopTask(taskId);
+  }
+
+  /** Hook Stop dostaje liste wybudzen sesji (`session_crons`) — SDK nie wysyla jej w strumieniu. */
+  handleStopHookInput(input: { session_crons?: unknown }): void {
+    if (input.session_crons !== undefined) this.backgroundTasks.setWakeups(input.session_crons);
+  }
+
   onEvent(listener: (event: ProviderSessionEvent) => void): () => void {
     if (this.disposed) {
       return () => undefined;
@@ -390,6 +408,7 @@ ClaudeExecutionStrategySink {
     this.sessionListeners.clear();
     this.backgroundTurn = null;
     this.liveBackgroundTaskIds.clear();
+    this.backgroundTasks.clear();
     this.suppressedPersistentQueryTokens.clear();
     this.suppressedEphemeralQueryTokens.clear();
   }
@@ -535,6 +554,9 @@ ClaudeExecutionStrategySink {
       }
       return;
     }
+
+    // Bez `return`: `task_notification` idzie dalej do transformera (wpis w rozmowie).
+    this.backgroundTasks.apply(message, Date.now());
 
     if (message.type === 'system' && message.subtype === 'background_tasks_changed') {
       this.liveBackgroundTaskIds = new Set(message.tasks.map(task => task.task_id));
@@ -848,6 +870,7 @@ ClaudeExecutionStrategySink {
     this.authoritativeContextWindow = null;
     // Nowy proces CLI startuje bez zadan w tle, a SDK nie emituje pustej listy na starcie.
     this.liveBackgroundTaskIds.clear();
+    this.backgroundTasks.clear();
   }
 
   handleNativeQueryClosed(query: Query): void {
@@ -855,6 +878,7 @@ ClaudeExecutionStrategySink {
     this.nativeQuery = null;
     this.authoritativeContextWindow = null;
     this.liveBackgroundTaskIds.clear();
+    this.backgroundTasks.clear();
   }
 
   handleAuthoritativeContextWindow(

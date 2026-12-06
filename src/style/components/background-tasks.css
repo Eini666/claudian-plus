@@ -1,0 +1,198 @@
+/* Pigulka „zadania w tle” w pasku kompozytora — ten sam jezyk co pigulka cache */
+.claudian-bg-pill {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: 10px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--background-modifier-border);
+  font-size: var(--claudian-pasek, var(--font-ui-smaller, 11px));
+  color: var(--text-muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.claudian-bg-pill:hover,
+.claudian-bg-pill.active {
+  color: var(--text-normal);
+  border-color: var(--interactive-accent);
+}
+
+.claudian-bg-pill:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+.claudian-bg-pill-icon {
+  display: flex;
+}
+
+.claudian-bg-pill-icon svg {
+  width: 0.95em;
+  height: 0.95em;
+}
+
+.claudian-bg-pill.is-active .claudian-bg-pill-icon {
+  color: var(--color-green);
+  animation: claudian-bg-breathe 1.8s ease-in-out infinite;
+}
+
+@keyframes claudian-bg-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+/* Okienko wisi na body (pasek przycina wpiete elementy), pozycja liczona z kodu */
+.claudian-bg-panel {
+  position: fixed;
+  z-index: var(--layer-menu);
+  width: 360px;
+  max-width: calc(100vw - 16px);
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background-color: var(--background-secondary);
+  box-shadow: var(--shadow-s);
+}
+
+.claudian-bg-section {
+  margin: 6px 4px 4px;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.claudian-bg-section:first-child {
+  margin-top: 0;
+}
+
+.claudian-bg-card {
+  margin-bottom: 6px;
+  padding: 7px 9px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background-color: var(--background-primary);
+}
+
+.claudian-bg-card.is-completed,
+.claudian-bg-card.is-stopped {
+  opacity: 0.6;
+}
+
+.claudian-bg-card.is-failed {
+  border-left: 3px solid var(--color-red);
+}
+
+.claudian-bg-card-top,
+.claudian-bg-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-ui-small);
+}
+
+.claudian-bg-kind {
+  display: flex;
+  color: var(--text-muted);
+}
+
+.claudian-bg-kind svg {
+  width: 14px;
+  height: 14px;
+}
+
+.claudian-bg-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-monospace);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.claudian-bg-meta {
+  flex-shrink: 0;
+  color: var(--text-faint);
+  font-family: var(--font-monospace);
+  font-size: 11px;
+}
+
+.claudian-bg-stop {
+  flex-shrink: 0;
+  padding: 2px;
+}
+
+.claudian-bg-stop svg {
+  width: 13px;
+  height: 13px;
+}
+
+.claudian-bg-stop:hover {
+  color: var(--color-red);
+}
+
+.claudian-bg-dot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--text-faint);
+}
+
+.claudian-bg-dot.is-running,
+.claudian-bg-dot.is-pending {
+  background-color: var(--color-green);
+}
+
+.claudian-bg-dot.is-paused {
+  background-color: var(--color-orange);
+}
+
+.claudian-bg-dot.is-failed {
+  background-color: var(--color-red);
+}
+
+.claudian-bg-summary {
+  margin: 4px 0 0 13px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.4;
+  user-select: text;
+}
+
+.claudian-bg-stats {
+  margin: 3px 0 0 13px;
+  color: var(--text-faint);
+  font-family: var(--font-monospace);
+  font-size: 11px;
+}
+
+.claudian-bg-child {
+  margin: 5px 0 0 13px;
+}
+
+.claudian-bg-card--wakeup .claudian-bg-kind {
+  color: var(--color-orange);
+}
+
+.claudian-bg-note {
+  margin: 2px 4px 4px;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+
+.claudian-bg-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 2px;
+}
+
+.claudian-bg-stop-all {
+  font-size: var(--font-ui-smaller);
+}

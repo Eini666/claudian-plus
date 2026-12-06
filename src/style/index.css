@@ -21,6 +21,7 @@
 @import "./components/subagent.css";
 @import "./components/input.css";
 @import "./components/environment-panel.css";
+@import "./components/background-tasks.css";
 @import "./components/context-tray.css";
 @import "./components/context-footer.css";
 @import "./components/composer-dropdown.css";

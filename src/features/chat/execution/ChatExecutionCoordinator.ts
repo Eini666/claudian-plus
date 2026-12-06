@@ -4,6 +4,7 @@ import {
   type ConversationInputRecord,
 } from '@/core/bootstrap/ConversationInputLedgerStorage';
 import type {
+  BackgroundWorkSnapshot,
   ChatRewindMode,
   ChatRewindPreview,
   ChatRewindResult,
@@ -267,6 +268,15 @@ export class ChatExecutionCoordinator {
   /** Także zadania w tle, które jeszcze nic nie wypisały (Bash run_in_background). */
   get hasLiveBackgroundTasks(): boolean {
     return this.hasBackgroundWork || Boolean(this.sessionBinding?.session.blocksIdleRelease?.());
+  }
+
+  /** Zadania w tle i wybudzenia biezacej sesji; null = provider tego nie raportuje. */
+  get backgroundWork(): BackgroundWorkSnapshot | null {
+    return this.sessionBinding?.session.getBackgroundWork?.() ?? null;
+  }
+
+  async stopBackgroundTask(taskId: string): Promise<void> {
+    await this.sessionBinding?.session.stopBackgroundTask?.(taskId);
   }
 
   isEventContextCurrent(context: ChatExecutionEventContext): boolean {

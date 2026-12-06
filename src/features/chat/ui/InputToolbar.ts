@@ -4,6 +4,7 @@ import { Menu, Notice, setIcon } from 'obsidian';
 import * as os from 'os';
 import * as path from 'path';
 
+import type { BackgroundWorkSnapshot } from '../../../core/execution';
 import type {
   ProviderCapabilities,
   ProviderChatUIConfig,
@@ -44,6 +45,7 @@ import { type MountedRobot, mountRobot } from '../services/ariRobot';
 import { flagaPozaDomem, folderMostu } from '../services/ariTelefon';
 import { getAriWidget } from '../services/AriWidget';
 import { subscribeTurn } from '../services/TurnNotifier';
+import { BackgroundTasksPill } from './BackgroundTasksPill';
 import { EnvironmentSelector } from './EnvironmentSelector';
 import { ModelThinkingPanel } from './ModelThinkingPanel';
 import { PermissionModeMenu } from './PermissionModeMenu';
@@ -104,6 +106,9 @@ export interface ToolbarCallbacks {
   onAriWidgetToggle?: () => Promise<void>;
   /** Panel „Środowisko" czyta konfigurację z dysku — potrzebuje ścieżki vaulta. */
   getApp?: () => App;
+  /** Zadania w tle i wybudzenia sesji karty — pigułka obok przełącznika konta. */
+  getBackgroundWork?: () => BackgroundWorkSnapshot | null;
+  onStopBackgroundTask?: (taskId: string) => Promise<void>;
 }
 
 /**
@@ -1428,6 +1433,7 @@ export function createInputToolbar(
   planLimitsMeter: PlanLimitsMeter;
   cacheWarmthPill: CacheWarmthPill;
   accountSwitcher: AccountSwitcher | null;
+  backgroundTasksPill: BackgroundTasksPill | null;
   layoutController: InputToolbarLayoutController;
   externalContextSelector: ExternalContextSelector;
   imagePickerButton: ImagePickerButton;
@@ -1459,6 +1465,12 @@ export function createInputToolbar(
       if (limits) callbacks.onAccountLimits?.(limits);
     }, () => planLimitsMeter.getContextTokens())
     : null;
+  // Zaraz za przelacznikiem konta: wolne miejsce w pasku, widac tylko gdy cos dziala.
+  const getBackgroundWork = callbacks.getBackgroundWork;
+  const onStopBackgroundTask = callbacks.onStopBackgroundTask;
+  const backgroundTasksPill = getBackgroundWork && onStopBackgroundTask
+    ? new BackgroundTasksPill(parentEl, getBackgroundWork, onStopBackgroundTask)
+    : null;
   const externalContextSelector = new ExternalContextSelector(parentEl, callbacks);
   const imagePickerButton = new ImagePickerButton(parentEl, callbacks);
   const permissionToggle = new PermissionToggle(parentEl, callbacks);
@@ -1483,6 +1495,7 @@ export function createInputToolbar(
     planLimitsMeter,
     cacheWarmthPill,
     accountSwitcher,
+    backgroundTasksPill,
     layoutController,
     externalContextSelector,
     imagePickerButton,
