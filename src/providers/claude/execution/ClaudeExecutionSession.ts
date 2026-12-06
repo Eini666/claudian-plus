@@ -4,6 +4,7 @@ import type {
   SlashCommand as SDKSlashCommand,
 } from '@anthropic-ai/claude-agent-sdk';
 import { randomUUID } from 'crypto';
+import { Notice } from 'obsidian';
 
 import {
   type ChatRewindMode,
@@ -537,6 +538,26 @@ ClaudeExecutionStrategySink {
 
     if (message.type === 'system' && message.subtype === 'background_tasks_changed') {
       this.liveBackgroundTaskIds = new Set(message.tasks.map(task => task.task_id));
+      return;
+    }
+
+    // CLI nie zapisal transkryptu albo ~/.claude.json (pelny dysk). Przychodzi przy wyjsciu
+    // procesu, po ostatnim resulcie — czat moze juz nie miec tury, wiec dymek, nie notice.
+    if (message.type === 'system' && message.subtype === 'session_writes_lost') {
+      const what = message.lost
+        .map(item => (item === 'transcript' ? 'części rozmowy' : 'zmian w ~/.claude.json'))
+        .join(' ani ');
+      const why = message.error_code === 'EDQUOT' ? 'wyczerpany limit miejsca' : 'pełny dysk';
+      new Notice(`Claude Code nie zapisał ${what} (${why}). Wznowiona sesja może być niepełna.`, 0);
+      return;
+    }
+
+    // Pelna lista komend po zmianie w trakcie sesji (skille z serwerow MCP jako
+    // `serwer:skill`, skille odkryte w podfolderze). REPLACE, jak w `publishCommands`.
+    if (message.type === 'system' && message.subtype === 'commands_changed') {
+      if (!this.disposed && this.latestCommandQueryToken === queryToken) {
+        this.services.commandCatalog.setCommandSnapshot(message.commands.map(mapSdkCommand));
+      }
       return;
     }
 

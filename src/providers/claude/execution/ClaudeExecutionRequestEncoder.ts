@@ -210,6 +210,9 @@ export class ClaudeExecutionRequestEncoder {
       ),
       spawnClaudeCodeProcess: createCustomSpawnFunction(enhancedPath),
       includePartialMessages: true,
+      // `hook_response` dla wszystkich zdarzen, nie tylko SessionStart — bez tego
+      // padniety hook PreToolUse/Stop jest w czacie niewidoczny (pokazujemy tylko bledy).
+      includeHookEvents: true,
       // Sugestia nastepnej wiadomosci. SDK: „piggyback on the parent's prompt
       // cache, making them nearly free" — jedzie na cache tury, ktora ja zrodzila.
       promptSuggestions: promptSuggestionsEnabled,

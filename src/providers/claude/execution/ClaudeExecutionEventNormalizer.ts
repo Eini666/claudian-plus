@@ -5,6 +5,7 @@ import type {
   ProviderCitationsEvent,
   ProviderContextCompactedEvent,
   ProviderNoticeEvent,
+  ProviderCompactingEvent,
   ProviderPlanRateLimitsEvent,
   ProviderTextDeltaEvent,
   ProviderThinkingDeltaEvent,
@@ -48,6 +49,7 @@ export type ClaudeNormalizedOutputEvent = WithoutScope<
   | ProviderUsageUpdatedEvent
   | ProviderPlanRateLimitsEvent
   | ProviderContextCompactedEvent
+  | ProviderCompactingEvent
   | ProviderNoticeEvent
 >;
 
@@ -435,6 +437,11 @@ function toOutputEvent(
         content: chunk.content,
       };
     }
+    case 'compacting':
+      return {
+        type: 'compacting_status',
+        active: chunk.active,
+      };
     case 'rate_limits':
       return {
         type: 'plan_rate_limits_updated',
@@ -455,6 +462,7 @@ function toOutputEvent(
         type: 'notice',
         message: chunk.content,
         level: chunk.level,
+        ...(chunk.label ? { label: chunk.label } : {}),
       };
     // Sugestia nastepnej wiadomosci nie jest zdarzeniem rozmowy, tylko stanem
     // pola wpisywania — odbiera ja `StreamController`, tutaj nie ma czego wyemitowac.

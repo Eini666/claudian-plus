@@ -64,6 +64,68 @@ describe('transformSDKMessage', () => {
       }]);
     });
 
+    describe('linie systemowe CLI', () => {
+      const run = (fields: Record<string, unknown>) =>
+        [...transformSDKMessage({ type: 'system', uuid: 'u', session_id: 's', ...fields } as any)];
+
+      it('sygnalizuje poczatek i koniec kompresji, a nieudana zglasza', () => {
+        expect(run({ subtype: 'status', status: 'compacting' }))
+          .toEqual([{ type: 'compacting', active: true }]);
+        expect(run({ subtype: 'status', status: null, compact_result: 'success' }))
+          .toEqual([{ type: 'compacting', active: false }]);
+        expect(run({ subtype: 'status', status: null, compact_result: 'failed', compact_error: 'prompt too long' }))
+          .toEqual([
+            { type: 'compacting', active: false },
+            { type: 'notice', level: 'warning', label: 'Kompresja kontekstu nieudana', content: '`prompt too long`' },
+          ]);
+        expect(run({ subtype: 'status', status: 'requesting' })).toEqual([]);
+      });
+
+      it('pokazuje komunikaty petli poza poziomem info i postepem narzedzia', () => {
+        expect(run({ subtype: 'informational', level: 'warning', content: 'Auto-compact gave up' }))
+          .toEqual([{ type: 'notice', level: 'warning', label: 'Claude Code', content: 'Auto-compact gave up' }]);
+        expect(run({ subtype: 'informational', level: 'notice', content: 'x' })[0])
+          .toMatchObject({ level: 'info' });
+        expect(run({ subtype: 'informational', level: 'info', content: 'x' })).toEqual([]);
+        expect(run({ subtype: 'informational', level: 'warning', content: 'x', tool_use_id: 't1' })).toEqual([]);
+      });
+
+      it('przepuszcza tylko pilne powiadomienia', () => {
+        expect(run({ subtype: 'notification', key: 'k', text: 'Pilne', priority: 'high' }))
+          .toEqual([{ type: 'notice', level: 'info', label: 'Powiadomienie', content: 'Pilne' }]);
+        expect(run({ subtype: 'notification', key: 'k', text: 'Tip', priority: 'low' })).toEqual([]);
+      });
+
+      it('zglasza odmowe modelu z przelaczeniem i bez', () => {
+        expect(run({
+          subtype: 'model_refusal_fallback', trigger: 'refusal', direction: 'retry',
+          original_model: 'claude-opus-5-5', fallback_model: 'claude-sonnet-5-5', api_refusal_category: 'cyber', request_id: null,
+        })).toEqual([{
+          type: 'notice',
+          level: 'warning',
+          label: 'Odmowa modelu',
+          content: 'claude-opus-5-5 odmówił (cyber), tura poszła na claude-sonnet-5-5, a sesja zostaje na nim do zmiany modelu.',
+        }]);
+        expect(run({
+          subtype: 'model_refusal_fallback', scope: 'local', original_model: 'a', fallback_model: 'b', request_id: null,
+        })[0]).toMatchObject({ content: 'a odmówił, ta odpowiedź subagenta przyszła z b; model sesji bez zmian.' });
+        expect(run({ subtype: 'model_refusal_no_fallback', original_model: 'a', request_id: null, content: 'Refused.' }))
+          .toEqual([{ type: 'notice', level: 'warning', label: 'Odmowa modelu', content: 'Refused.' }]);
+      });
+
+      it('zglasza padniety hook ze stderr, a udany pomija', () => {
+        const base = { subtype: 'hook_response', hook_id: 'h', hook_name: 'SessionStart:startup', hook_event: 'SessionStart', output: '', stdout: '' };
+        expect(run({ ...base, outcome: 'error', exit_code: 127, stderr: 'line 1: C:\\x\\hook.exe:\n No such file' }))
+          .toEqual([{
+            type: 'notice',
+            level: 'warning',
+            label: 'Hook padł',
+            content: 'SessionStart:startup · kod 127 — `line 1: C:\\x\\hook.exe: No such file`',
+          }]);
+        expect(run({ ...base, outcome: 'success', stderr: '' })).toEqual([]);
+      });
+    });
+
     it('yields context_compacted event for compact_boundary subtype', () => {
       const message = msg({
         type: 'system',

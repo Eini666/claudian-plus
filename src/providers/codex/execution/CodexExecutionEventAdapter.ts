@@ -58,7 +58,8 @@ export function adaptCodexStreamChunk(
         ...(chunk.toolUseResult ? { toolUseResult: chunk.toolUseResult } : {}),
       };
     case 'rate_limits':
-      // Codex nie raportuje limitow planu Claude.
+    case 'compacting':
+      // Codex nie raportuje limitow planu Claude ani stanu kompresji CLI.
       return null;
     case 'usage':
       return {

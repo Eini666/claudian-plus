@@ -228,6 +228,19 @@ Register-ScheduledTask -TaskName 'Claude Code accounts' -Action $action -Trigger
 
 Claudian Plus has its own version numbers since `1.0.0`. Earlier releases were numbered `2.2.6-plus.N`.
 
+**1.2.0** (2026-12-06):
+- A failed hook shows in the conversation with its name, exit code and error output (until now it was
+  invisible in the plugin; the terminal showed it).
+- Claude Code's own status lines show in the conversation: warnings and notices from the session loop,
+  urgent notifications.
+- While the context is being compacted, the indicator says so instead of a random phrase; a failed
+  compaction shows its reason.
+- When the model refuses and the turn moves to a fallback model, the conversation says from which model
+  to which.
+- The slash command list refreshes during the session, so skills from MCP servers (`server:skill`) appear.
+- A persistent notice when Claude Code could not save the conversation because the disk was full.
+- Claude Agent SDK `0.3.322` → `0.3.337`.
+
 **1.1.0** (2026-11-28):
 - Image preview zooms and pans (mouse wheel, pinch, double-click, drag, `+` / `-` / `0`, arrow keys);
   images in replies open the preview too (ported from upstream `2.3.48`).

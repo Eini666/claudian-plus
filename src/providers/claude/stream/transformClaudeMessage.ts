@@ -464,6 +464,111 @@ export function extractPlanRateLimits(message: Record<string, unknown>): PlanRat
   return { [key]: single, ...(status ? { status } : {}) };
 }
 
+/** Tekst z CLI wklejany do markdownu czatu: jedna linia, przyciety, w kodzie inline. */
+function asInlineCode(text: string, max = 400): string {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  const cut = flat.length > max ? `${flat.slice(0, max)}…` : flat;
+  return `\`${cut.replace(/`/g, "'")}\``;
+}
+
+/**
+ * Linie systemowe CLI, ktore terminal pokazuje, a SDK tylko przekazuje:
+ * kompresja kontekstu, komunikaty petli (∷), powiadomienia i bledy hookow.
+ * Bez tego np. padniety hook SessionStart byl w Claudianie zupelnie niewidoczny.
+ */
+function* transformCliSystemLine(message: Record<string, unknown>): Generator<TransformEvent> {
+  const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+
+  switch (message.subtype) {
+    case 'status': {
+      if (message.status === 'compacting') {
+        yield { type: 'compacting', active: true };
+        break;
+      }
+      if (message.compact_result !== undefined) {
+        yield { type: 'compacting', active: false };
+      }
+      if (message.compact_result === 'failed') {
+        yield {
+          type: 'notice',
+          level: 'warning',
+          label: 'Kompresja kontekstu nieudana',
+          content: str(message.compact_error) ? asInlineCode(str(message.compact_error)) : 'CLI nie podało przyczyny.',
+        };
+      }
+      break;
+    }
+
+    case 'informational': {
+      // `info` terminal pokazuje tylko w trybie transkryptu; linie z `tool_use_id`
+      // to postep narzedzia, ktory szedlby co chwile.
+      const content = str(message.content).trim();
+      if (!content || message.level === 'info' || message.tool_use_id) break;
+      yield {
+        type: 'notice',
+        level: message.level === 'warning' ? 'warning' : 'info',
+        label: 'Claude Code',
+        content,
+      };
+      break;
+    }
+
+    case 'notification': {
+      // Kolejka powiadomien REPL; niskie priorytety to podpowiedzi, ktore zasmiecilyby czat.
+      const text = str(message.text).trim();
+      if (!text || (message.priority !== 'high' && message.priority !== 'immediate')) break;
+      yield { type: 'notice', level: 'info', label: 'Powiadomienie', content: text };
+      break;
+    }
+
+    case 'model_refusal_fallback': {
+      // Model odmowil, tura poszla jeszcze raz na innym. `scope: local` = tylko subagent
+      // albo /btw; brak pola (starsze CLI) = cala sesja. Odrzuconej czesciowej odpowiedzi
+      // (`retracted_message_uuids`) nie wycinamy z widoku — zostaje nad komunikatem.
+      const from = str(message.original_model) || 'model';
+      const to = str(message.fallback_model) || 'inny model';
+      const category = str(message.api_refusal_category);
+      const local = message.scope === 'local';
+      yield {
+        type: 'notice',
+        level: 'warning',
+        label: 'Odmowa modelu',
+        content: `${from} odmówił${category ? ` (${category})` : ''}, `
+          + (local
+            ? `ta odpowiedź subagenta przyszła z ${to}; model sesji bez zmian.`
+            : `tura poszła na ${to}, a sesja zostaje na nim do zmiany modelu.`),
+      };
+      break;
+    }
+
+    case 'model_refusal_no_fallback': {
+      const content = str(message.content).trim();
+      const category = str(message.api_refusal_category);
+      yield {
+        type: 'notice',
+        level: 'warning',
+        label: 'Odmowa modelu',
+        content: content || `${str(message.original_model) || 'Model'} odmówił${category ? ` (${category})` : ''}; brak modelu zapasowego.`,
+      };
+      break;
+    }
+
+    case 'hook_response': {
+      if (message.outcome !== 'error') break;
+      const detail = str(message.stderr).trim() || str(message.output).trim() || str(message.stdout).trim();
+      const exitCode = typeof message.exit_code === 'number' ? ` · kod ${message.exit_code}` : '';
+      const name = str(message.hook_name) || str(message.hook_event) || 'hook';
+      yield {
+        type: 'notice',
+        level: 'warning',
+        label: 'Hook padł',
+        content: `${name}${exitCode}${detail ? ` — ${asInlineCode(detail)}` : ''}`,
+      };
+      break;
+    }
+  }
+}
+
 /**
  * Transform SDK message to StreamChunk format.
  * One SDK message can yield multiple chunks (e.g., text + tool_use blocks).
@@ -513,6 +618,8 @@ export function* transformSDKMessage(
           isError: true,
           isBlocked: true,
         });
+      } else {
+        yield* transformCliSystemLine(message as unknown as Record<string, unknown>);
       }
       break;
 

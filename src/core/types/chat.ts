@@ -276,11 +276,14 @@ export type StreamChunk =
       code?: 'provider_session_missing';
       providerSessionId?: string;
     }
-  | { type: 'notice'; content: string; level?: 'info' | 'warning' }
+  /** `label` nadpisuje domyslny naglowek ("Blocked" / "Notice"). */
+  | { type: 'notice'; content: string; level?: 'info' | 'warning'; label?: string }
   | { type: 'done' }
   | { type: 'usage'; usage: UsageInfo; sessionId?: string | null }
   | { type: 'rate_limits'; limits: PlanRateLimits }
   | { type: 'context_compacted' }
+  /** CLI kompresuje kontekst; `active: false` = kompresja skonczona albo przerwana. */
+  | { type: 'compacting'; active: boolean }
   /** Przewidziana nastepna wiadomosc uzytkownika; SDK przysyla ja PO `result`. */
   | { type: 'prompt_suggestion'; suggestion: string }
   | { type: 'subagent_tool_use'; subagentId: string; id: string; name: string; input: Record<string, unknown> }

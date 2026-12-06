@@ -286,7 +286,7 @@ export class StreamController {
 
       case 'notice':
         this.flushPendingTools();
-        await this.appendText(`\n\n⚠️ **${chunk.level === 'warning' ? 'Blocked' : 'Notice'}:** ${chunk.content}`);
+        await this.appendText(`\n\n⚠️ **${chunk.label ?? (chunk.level === 'warning' ? 'Blocked' : 'Notice')}:** ${chunk.content}\n\n`);
         break;
 
       case 'error':
@@ -309,6 +309,19 @@ export class StreamController {
         msg.contentBlocks = msg.contentBlocks || [];
         msg.contentBlocks.push({ type: 'context_compacted' });
         this.renderCompactBoundary();
+        break;
+      }
+
+      case 'compacting': {
+        // Kompresja trwa od kilkunastu sekund do minut, a CLI nie wysyla wtedy nic innego —
+        // bez tego wskaznik pokazuje losowy tekst i wyglada, jakby tura wisiala.
+        this.flushPendingTools();
+        this.hideThinkingIndicator();
+        if (chunk.active) {
+          this.showThinkingIndicator('Kompresuję kontekst…', 'claudian-thinking--compacting');
+        } else {
+          this.showThinkingIndicator();
+        }
         break;
       }
 
@@ -2069,12 +2082,15 @@ export function providerOutputEventToStreamChunk(
       return { type: 'usage', usage: event.usage };
     case 'plan_rate_limits_updated':
       return { type: 'rate_limits', limits: event.limits };
+    case 'compacting_status':
+      return { type: 'compacting', active: event.active };
     case 'context_compacted':
       return { type: 'context_compacted' };
     case 'notice':
       return {
         content: event.message,
         ...(event.level ? { level: event.level } : {}),
+        ...(event.label ? { label: event.label } : {}),
         type: 'notice',
       };
     default:

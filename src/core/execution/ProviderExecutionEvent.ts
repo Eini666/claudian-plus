@@ -180,6 +180,15 @@ export type ProviderContextCompactedEvent = ProviderEventBase<
 > &
   ProviderOpaqueEventPayload;
 
+/** CLI kompresuje kontekst (`system/status: compacting`); `active: false` = koniec. */
+export type ProviderCompactingEvent = ProviderEventBase<
+  'compacting_status',
+  ProviderTurnEventScope
+> &
+  ProviderOpaqueEventPayload & {
+    readonly active: boolean;
+  };
+
 export type ProviderNoticeEvent = ProviderEventBase<
   'notice',
   ProviderTurnEventScope
@@ -187,6 +196,7 @@ export type ProviderNoticeEvent = ProviderEventBase<
   ProviderOpaqueEventPayload & {
     readonly message: string;
     readonly level?: 'info' | 'warning';
+    readonly label?: string;
   };
 
 export type ProviderSessionStateChangedEvent = ProviderEventBase<
@@ -264,6 +274,7 @@ export type ProviderRequestedExecutionEvent =
   | (ProviderUsageUpdatedEvent & { readonly scope: ProviderRequestedEventScope })
   | (ProviderPlanRateLimitsEvent & { readonly scope: ProviderRequestedEventScope })
   | (ProviderContextCompactedEvent & { readonly scope: ProviderRequestedEventScope })
+  | (ProviderCompactingEvent & { readonly scope: ProviderRequestedEventScope })
   | (ProviderNoticeEvent & { readonly scope: ProviderRequestedEventScope })
   | (ProviderSessionStateChangedEvent & { readonly scope: ProviderRequestedEventScope })
   | (ProviderModeChangedEvent & { readonly scope: ProviderRequestedEventScope })
@@ -358,6 +369,7 @@ export type ProviderBackgroundOutputEvent =
   | (ProviderUsageUpdatedEvent & { readonly scope: ProviderBackgroundEventScope })
   | (ProviderPlanRateLimitsEvent & { readonly scope: ProviderBackgroundEventScope })
   | (ProviderContextCompactedEvent & { readonly scope: ProviderBackgroundEventScope })
+  | (ProviderCompactingEvent & { readonly scope: ProviderBackgroundEventScope })
   | (ProviderNoticeEvent & { readonly scope: ProviderBackgroundEventScope })
   | (ProviderSessionStateChangedEvent & { readonly scope: ProviderBackgroundEventScope })
   | (ProviderModeChangedEvent & { readonly scope: ProviderBackgroundEventScope });

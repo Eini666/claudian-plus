@@ -221,6 +221,18 @@ Register-ScheduledTask -TaskName 'Konta Claude Code' -Action $action -Trigger $t
 
 Od `1.0.0` Claudian Plus ma własne numery wersji. Wcześniejsze wydania miały numery `2.2.6-plus.N`.
 
+**1.2.0** (2026-12-06):
+- Padnięty hook widać w rozmowie: nazwa, kod wyjścia i treść błędu (dotąd we wtyczce był niewidoczny,
+  pokazywał go tylko terminal).
+- W rozmowie pojawiają się komunikaty samego Claude Code: ostrzeżenia i uwagi pętli sesji, pilne
+  powiadomienia.
+- Podczas kompresji kontekstu wskaźnik mówi, że trwa kompresja, zamiast losowego tekstu; nieudana
+  kompresja pokazuje przyczynę.
+- Gdy model odmówi i tura przejdzie na model zapasowy, rozmowa mówi, z którego na który.
+- Lista komend `/` odświeża się w trakcie sesji, więc widać skille z serwerów MCP (`serwer:skill`).
+- Trwały dymek, gdy Claude Code nie zapisał rozmowy z powodu pełnego dysku.
+- Claude Agent SDK `0.3.322` → `0.3.337`.
+
 **1.1.0** (2026-11-28):
 - Podgląd obrazka z przybliżaniem i przesuwaniem (kółko myszy, szczypanie, podwójny klik, przeciąganie,
   `+` / `-` / `0`, strzałki); podgląd otwierają też obrazki w odpowiedziach (port z upstream `2.3.48`).

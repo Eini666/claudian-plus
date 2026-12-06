@@ -19,6 +19,7 @@ export {
   type ProviderExecutionErrorEvent,
   type ProviderExecutionEvent,
   type ProviderExecutionEventScope,
+  type ProviderCompactingEvent,
   type ProviderModeChangedEvent,
   type ProviderNoticeEvent,
   type ProviderPlanRateLimitsEvent,
