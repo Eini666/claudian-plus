@@ -1,5 +1,7 @@
 import type { ConversationMeta, ProjectRecord } from '@/core/types';
 import {
+  formatSessionListTime,
+  getSessionTimeBucket,
   groupConversationsByProject,
   isProvisionalNotePath,
   organizeSessionList,
@@ -272,5 +274,27 @@ describe('groupConversationsByProject', () => {
     const byCreated = groupConversationsByProject(conversations, [alpha, beta, empty], 'created');
     expect(byCreated.projects.map(section => section.projectId)).toEqual(['empty', 'beta', 'alpha']);
     expect(ids(byCreated.projects[2].conversations)).toEqual(['a-new-idle', 'a-old-active']);
+  });
+});
+
+describe('fork ari: session time groups', () => {
+  // poniedziałek 7.12.2026, 20:00 czasu lokalnego
+  const now = new Date(2026, 11, 7, 20, 0).getTime();
+  const at = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).getTime();
+
+  it('buckets by calendar day, not by 24 h windows', () => {
+    expect(getSessionTimeBucket(at(7, 0, 1), now)).toBe('today');
+    expect(getSessionTimeBucket(at(6, 23, 59), now)).toBe('yesterday');
+    expect(getSessionTimeBucket(at(6, 0, 0), now)).toBe('yesterday');
+    expect(getSessionTimeBucket(at(5, 23, 0), now)).toBe('week');
+    expect(getSessionTimeBucket(at(1, 0, 0), now)).toBe('week');
+    expect(getSessionTimeBucket(new Date(2026, 10, 30, 23, 0).getTime(), now)).toBe('older');
+  });
+
+  it('formats hour for today and yesterday, weekday this week, date otherwise', () => {
+    expect(formatSessionListTime(at(7, 9, 5), now)).toBe('09:05');
+    expect(formatSessionListTime(at(6, 21, 2), now)).toBe('21:02');
+    expect(formatSessionListTime(at(5, 12), now)).toBe('sob');
+    expect(formatSessionListTime(new Date(2026, 10, 26, 10).getTime(), now)).toBe('26.11');
   });
 });

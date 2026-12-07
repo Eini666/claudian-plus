@@ -38,11 +38,15 @@ import {
 } from '../session-manager/ProjectSections';
 import { makeConversationDraggable, makeDropTarget } from '../session-manager/SessionDragDrop';
 import {
+  formatSessionListTime,
   getLinkedContentTitle,
+  getSessionTimeBucket,
   groupConversationsByProject,
   isLegacyProvisionalLinkedContent,
   organizeSessionList,
+  SESSION_TIME_BUCKET_LABELS,
   type SessionListSection,
+  type SessionTimeBucket,
 } from '../session-manager/SessionListOrganizer';
 import type { ChatState } from '../state/ChatState';
 import type { TabAttention } from '../state/types';
@@ -1038,6 +1042,13 @@ export class ConversationController {
       + pinnedConversations.length
       + visibleSessionConversationTotal;
     let renderedConversationCount = 0;
+    // Fork (ari): Dziś / Wczoraj / Ten tydzień / Wcześniej w płaskiej liście panelu.
+    const showTimeGroups = organization === 'list'
+      && options.showPinnedSection === true
+      && (options.sort ?? 'last-updated') === 'last-updated'
+      && searchTerms.length === 0;
+    const now = Date.now();
+    let lastTimeBucket: SessionTimeBucket | null = null;
 
     if (pinnedList) {
       for (const section of pinnedContentSections) {
@@ -1091,6 +1102,16 @@ export class ConversationController {
         );
       } else {
         for (const conversation of visibleConversations) {
+          if (showTimeGroups) {
+            const bucket = getSessionTimeBucket(conversation.lastActivityAt, now);
+            if (bucket !== lastTimeBucket) {
+              sessionList.createDiv({
+                cls: 'claudian-session-time-group',
+                text: SESSION_TIME_BUCKET_LABELS[bucket],
+              });
+              lastTimeBucket = bucket;
+            }
+          }
           this.renderHistoryConversationItem(sessionList, conversation, options);
         }
       }
@@ -1436,6 +1457,25 @@ export class ConversationController {
       text: conversation.title,
     });
     titleEl.setAttribute('title', conversation.title);
+    if (options.showMetadataPopover) {
+      // Fork (ari): linia pod tytułem — kiedy i z jakiego projektu.
+      const metaEl = content.createDiv({ cls: 'claudian-history-item-meta' });
+      metaEl.createSpan({
+        text: formatSessionListTime(
+          this.getHistoryItemTimestamp(conversation, options),
+          Date.now(),
+        ),
+      });
+      const project = conversation.projectId
+        ? options.projects?.find(candidate => candidate.id === conversation.projectId)
+        : undefined;
+      if (project) {
+        metaEl.createSpan({
+          cls: 'claudian-history-item-meta-project',
+          text: project.name,
+        });
+      }
+    }
     if (options.showMetadataPopover) {
       const focusTarget = isSelectable ? content : item;
       focusTarget.setAttribute('tabindex', '0');

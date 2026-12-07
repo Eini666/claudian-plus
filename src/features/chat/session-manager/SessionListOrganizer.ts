@@ -214,3 +214,46 @@ export function groupConversationsByProject(
     rest,
   };
 }
+
+// ============================================
+// Fork (ari): time groups and the meta line of the session sidebar
+// ============================================
+
+export type SessionTimeBucket = 'today' | 'yesterday' | 'week' | 'older';
+
+export const SESSION_TIME_BUCKET_LABELS: Record<SessionTimeBucket, string> = {
+  today: 'Dziś',
+  yesterday: 'Wczoraj',
+  week: 'Ten tydzień',
+  older: 'Wcześniej',
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function startOfLocalDay(timestamp: number): number {
+  const date = new Date(timestamp);
+  date.setHours(0, 0, 0, 0);
+  return date.getTime();
+}
+
+/** Calendar-day buckets in local time; „week” = the 5 days before yesterday. */
+export function getSessionTimeBucket(timestamp: number, now: number): SessionTimeBucket {
+  const today = startOfLocalDay(now);
+  if (timestamp >= today) return 'today';
+  if (timestamp >= today - DAY_MS) return 'yesterday';
+  if (timestamp >= today - 6 * DAY_MS) return 'week';
+  return 'older';
+}
+
+const WEEKDAYS_PL = ['nd', 'pon', 'wt', 'śr', 'czw', 'pt', 'sob'];
+
+/** Time label for the meta line: hour for today/yesterday, weekday this week, date otherwise. */
+export function formatSessionListTime(timestamp: number, now: number): string {
+  const date = new Date(timestamp);
+  const bucket = getSessionTimeBucket(timestamp, now);
+  if (bucket === 'today' || bucket === 'yesterday') {
+    return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  }
+  if (bucket === 'week') return WEEKDAYS_PL[date.getDay()];
+  return `${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}`;
+}

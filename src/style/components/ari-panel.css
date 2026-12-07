@@ -1,0 +1,72 @@
+/*
+ * Fork (ari): prawy panel — paleta znaczeń, grupy czasowe, linia pod tytułem.
+ * Kolory w jednym miejscu; snippet Obsidiana może je nadpisać (.claudian-session-sidebar { --ari-run: … }).
+ */
+.claudian-session-sidebar {
+  --ari-run: #e8823a;   /* pracuje teraz, agenci */
+  --ari-wait: #33bbe1;  /* czeka na Ciebie */
+  --ari-err: #e06363;   /* padło, po terminie, pilne */
+  --ari-warn: #d8b44a;  /* ważne */
+  --ari-ok: #5cc98a;    /* OK, normalne, dodane linie */
+  --ari-info: #6aa7ff;  /* zaplanowane */
+}
+
+/* Stany sesji: pracuje / czeka na decyzję / nieprzeczytana / padła */
+.claudian-session-sidebar .claudian-session-running-indicator,
+.claudian-session-sidebar .claudian-session-group-running-indicator {
+  color: var(--ari-run);
+}
+
+.claudian-session-sidebar .claudian-session-status-indicator--action-required,
+.claudian-session-sidebar .claudian-session-status-indicator--unread {
+  color: var(--ari-wait);
+}
+
+.claudian-session-sidebar .claudian-session-status-indicator--error {
+  color: var(--ari-err);
+}
+
+/* Grupy czasowe */
+.claudian-session-sidebar .claudian-session-time-group {
+  padding: 10px 12px 3px;
+  font-family: var(--font-interface);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.claudian-session-sidebar .claudian-session-time-group:first-child {
+  padding-top: 4px;
+}
+
+/* Linia pod tytułem: godzina / dzień · projekt */
+.claudian-session-sidebar .claudian-history-item-meta {
+  display: flex;
+  gap: 6px;
+  margin-top: 1px;
+  overflow: hidden;
+  font-family: var(--font-interface);
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.claudian-session-sidebar .claudian-history-item-meta-project {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+}
+
+.claudian-session-sidebar .claudian-history-item-meta-project::before {
+  margin-inline-end: 6px;
+  color: var(--text-faint);
+  content: "·";
+}
+
+/* Wewnątrz sekcji projektu nazwa projektu pod tytułem to powtórzenie nagłówka. */
+.claudian-session-sidebar .claudian-session-group-body .claudian-history-item-meta-project {
+  display: none;
+}
