@@ -681,6 +681,7 @@ export class InputController {
               : { kind: 'finished', text: finalText });
             if (!hadExecutionError) {
               this.refreshPromptSuggestion(finalText, streamGeneration);
+              this.refreshTitleAfterTurn();
             }
           } else {
             // Przerwana tura tez musi zdjac „pracuje": handler strumienia odzywa sie
@@ -1693,8 +1694,9 @@ export class InputController {
   // ============================================
 
   /**
-   * Triggers AI title generation after first user message.
-   * Handles setting fallback title, firing async generation, and updating UI.
+   * Sets the immediate fallback title after the first user message.
+   * Fork (ari): the AI title is NOT generated here — the first prompt alone rarely says
+   * what the session is about. See `refreshTitleAfterTurn`.
    */
   private async triggerTitleGeneration(): Promise<void> {
     const { plugin, state, conversationController } = this.deps;
@@ -1705,9 +1707,7 @@ export class InputController {
 
     if (!state.currentConversationId) return;
 
-    // Find first user message by role (not by index)
     const firstUserMsg = state.messages.find(m => m.role === 'user');
-
     if (!firstUserMsg) {
       return;
     }
@@ -1716,54 +1716,45 @@ export class InputController {
       ?? extractUserDisplayContent(firstUserMsg.content)
       ?? firstUserMsg.content;
 
-    // Set immediate fallback title
     const fallbackTitle = conversationController.generateFallbackTitle(userContent);
     await plugin.renameConversation(state.currentConversationId, fallbackTitle);
+  }
 
-    if (!plugin.settings.enableAutoTitleGeneration) {
-      return;
-    }
-
-    // Fire async AI title generation only if service available
-    const titleService = this.deps.getTitleGenerationService();
-    if (!titleService) {
-      // No titleService, just keep the fallback title with no status
-      return;
-    }
-
-    // Mark as pending only when we're actually starting generation
-    await plugin.updateConversation(state.currentConversationId, { titleGenerationStatus: 'pending' });
-    conversationController.updateHistoryDropdown();
-
+  /**
+   * Fork (ari): AI title from the conversation itself, after the 1st and 3rd turn
+   * (opening exchanges) and once more after the 15th (recent exchanges — topics drift).
+   * Runs beside the turn; failures are recorded on the conversation, never thrown.
+   */
+  private refreshTitleAfterTurn(): void {
+    const { state, conversationController } = this.deps;
     const convId = state.currentConversationId;
-    const expectedTitle = fallbackTitle; // Store to check if user renamed during generation
+    if (!convId) return;
 
-    titleService.generateTitle(
-      convId,
-      userContent,
-      async (conversationId, result) => {
-        // Check if conversation still exists and user hasn't manually renamed
-        const currentConv = await plugin.getConversationById(conversationId);
-        if (!currentConv) return;
+    // Tura z narzędziami to kilka wiadomości asystenta (jedna na wywołanie modelu),
+    // więc liczymy tury po wiadomościach użytkownika, nie odpowiedzi.
+    const turns = state.messages.filter(m => (
+      m.role === 'user' && !m.isInterrupt && !m.isRebuiltContext
+    )).length;
+    const window = turns === 1 || turns === 3
+      ? 'start'
+      : turns === 15 ? 'recent' : null;
+    if (turns < 1) return;
 
-        // Only apply AI title if user hasn't manually renamed (title still matches fallback)
-        const userManuallyRenamed = currentConv.title !== expectedTitle;
-
-        if (result.success && !userManuallyRenamed) {
-          await plugin.renameConversation(conversationId, result.title);
-          await plugin.updateConversation(conversationId, { titleGenerationStatus: 'success' });
-        } else if (!userManuallyRenamed) {
-          // Keep fallback title, mark as failed (only if user hasn't renamed)
-          await plugin.updateConversation(conversationId, { titleGenerationStatus: 'failed' });
-        } else {
-          // User manually renamed, clear the status (user's choice takes precedence)
-          await plugin.updateConversation(conversationId, { titleGenerationStatus: undefined });
-        }
-        conversationController.updateHistoryDropdown();
-      }
-    ).catch(() => {
-      // Silently ignore title generation errors
-    });
+    // Koniec tury nie może paść przez tytuł — także przy błędzie synchronicznym.
+    // Poza progami: samonaprawa — sesja, która jeszcze nigdy nie dostała tytułu AI
+    // (np. tura przegapiona przez starą wersję), dostaje go przy najbliższej turze.
+    try {
+      void conversationController
+        .generateTitleFromMessages(
+          convId,
+          [...state.messages],
+          window ?? (turns > 15 ? 'recent' : 'start'),
+          false,
+          undefined,
+          window === null,
+        )
+        .catch(() => { /* recorded by the controller callback */ });
+    } catch { /* ignore */ }
   }
 
   /**

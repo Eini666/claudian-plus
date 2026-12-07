@@ -161,6 +161,10 @@ export interface Conversation {
   usage?: UsageInfo;
   /** Status of AI title generation. */
   titleGenerationStatus?: 'pending' | 'success' | 'failed';
+  /** Fork (ari): user renamed the session; automatic titles must not overwrite it. */
+  titleLocked?: boolean;
+  /** Fork (ari): last title generation error, kept for diagnosis. */
+  titleGenerationError?: string;
   /** Assistant checkpoint identifier for resumeAtMessageId after rewind. */
   resumeAtMessageId?: string;
 }
@@ -220,6 +224,10 @@ export interface SessionMetadata {
   providerId?: ProviderId;
   title: string;
   titleGenerationStatus?: 'pending' | 'success' | 'failed';
+  /** Fork (ari): user renamed the session; automatic titles must not overwrite it. */
+  titleLocked?: boolean;
+  /** Fork (ari): last title generation error, kept for diagnosis. */
+  titleGenerationError?: string;
   createdAt: number;
   lastActivityAt: number;
   /** Session ID used for provider resume (may be cleared when invalidated). */

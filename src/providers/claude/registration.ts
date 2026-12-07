@@ -66,7 +66,8 @@ export const claudeProviderRegistration: ProviderModule = {
     const envVars = parseEnvironmentVariables(
       plugin.getActiveEnvironmentVariables('claude'),
     );
-    return envVars.ANTHROPIC_DEFAULT_HAIKU_MODEL || 'claude-haiku-4-5';
+    // Fork (ari): Haiku 4.5 wycofany z wyboru modeli; tytuły na 5.5.
+    return envVars.ANTHROPIC_DEFAULT_HAIKU_MODEL || 'claude-haiku-5-5';
   },
   historyService: new ClaudeConversationHistoryService(),
   taskResultInterpreter: new ClaudeTaskResultInterpreter(),

@@ -3428,7 +3428,7 @@ describe('ConversationController - Title Generation', () => {
 
       expect(mockTitleService.generateTitle).toHaveBeenCalledWith(
         'conv-1',
-        'Hello world!', // Uses displayContent
+        'User: Hello world!\n\nAssistant: Hi there!', // fork ari: excerpt, user part uses displayContent
         expect.any(Function)
       );
     });
@@ -3444,7 +3444,7 @@ describe('ConversationController - Title Generation', () => {
 
       expect(mockTitleService.generateTitle).toHaveBeenCalledWith(
         'conv-1',
-        'Hello world',
+        'User: Hello world',
         expect.any(Function)
       );
     });
@@ -3974,9 +3974,56 @@ describe('ConversationController - regenerateTitle callback branches', () => {
     await controller.regenerateTitle('conv-1');
 
     expect(deps.plugin.renameConversation).not.toHaveBeenCalled();
+    // fork ari: the error is kept for diagnosis; a missing one becomes 'unknown'
     expect(deps.plugin.updateConversation).toHaveBeenCalledWith('conv-1', {
       titleGenerationStatus: 'failed',
+      titleGenerationError: 'unknown',
     });
+  });
+
+  it('fork ari: records the provider error text on failure', async () => {
+    (deps.plugin.getConversationById as jest.Mock).mockResolvedValue({
+      id: 'conv-1', title: 'T', messages: [{ role: 'user', content: 'Hello' }],
+    });
+    mockTitleService.generateTitle.mockImplementation(
+      async (_c: string, _u: string, callback: any) => {
+        await callback('conv-1', { success: false, error: 'model not found' });
+      },
+    );
+    await controller.regenerateTitle('conv-1');
+    expect(deps.plugin.updateConversation).toHaveBeenCalledWith('conv-1', {
+      titleGenerationStatus: 'failed',
+      titleGenerationError: 'model not found',
+    });
+  });
+
+  it('fork ari: self-heal titles only a session that never had an AI title attempt', async () => {
+    const msgs = [{ role: 'user', content: 'Hello' }, { role: 'assistant', content: 'Hi' }];
+    (deps.plugin.getConversationById as jest.Mock).mockResolvedValue({
+      id: 'conv-1', title: 'T', titleGenerationStatus: 'failed', messages: msgs,
+    });
+    await controller.generateTitleFromMessages('conv-1', msgs as any, 'start', false, undefined, true);
+    expect(mockTitleService.generateTitle).not.toHaveBeenCalled();
+
+    (deps.plugin.getConversationById as jest.Mock).mockResolvedValue({
+      id: 'conv-1', title: 'T', messages: msgs,
+    });
+    await controller.generateTitleFromMessages('conv-1', msgs as any, 'start', false, undefined, true);
+    expect(mockTitleService.generateTitle).toHaveBeenCalledTimes(1);
+  });
+
+  it('fork ari: automatic titles skip a user-locked conversation, explicit regenerate does not', async () => {
+    const conv = {
+      id: 'conv-1', title: 'Moja nazwa', titleLocked: true,
+      messages: [{ role: 'user', content: 'Hello' }, { role: 'assistant', content: 'Hi' }],
+    };
+    (deps.plugin.getConversationById as jest.Mock).mockResolvedValue(conv);
+
+    await controller.generateTitleFromMessages('conv-1', conv.messages as any, 'start');
+    expect(mockTitleService.generateTitle).not.toHaveBeenCalled();
+
+    await controller.regenerateTitle('conv-1');
+    expect(mockTitleService.generateTitle).toHaveBeenCalledTimes(1);
   });
 
   it('should clear status when user manually renamed during generation', async () => {

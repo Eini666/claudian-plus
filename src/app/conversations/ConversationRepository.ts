@@ -1981,6 +1981,8 @@ export class ConversationRepository {
       providerId: conversation.providerId,
       title: conversation.title,
       titleGenerationStatus: conversation.titleGenerationStatus,
+      titleLocked: conversation.titleLocked,
+      titleGenerationError: conversation.titleGenerationError,
       createdAt: conversation.createdAt,
       lastActivityAt: conversation.lastActivityAt,
       sessionId: conversation.sessionId,

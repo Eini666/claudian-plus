@@ -3,9 +3,9 @@ import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import type {
   ProviderAssistantMessageStartedEvent,
   ProviderCitationsEvent,
+  ProviderCompactingEvent,
   ProviderContextCompactedEvent,
   ProviderNoticeEvent,
-  ProviderCompactingEvent,
   ProviderPlanRateLimitsEvent,
   ProviderTextDeltaEvent,
   ProviderThinkingDeltaEvent,

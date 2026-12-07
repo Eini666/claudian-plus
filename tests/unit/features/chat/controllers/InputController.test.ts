@@ -175,6 +175,7 @@ function createFixture(overrides: Record<string, unknown> = {}) {
       clearTerminalSubagentsFromMessages: jest.fn(),
       createNew: jest.fn().mockResolvedValue(undefined),
       generateFallbackTitle: jest.fn().mockReturnValue('Fallback title'),
+      generateTitleFromMessages: jest.fn().mockResolvedValue(undefined),
       save: jest.fn().mockResolvedValue(undefined),
       updateHistoryDropdown: jest.fn(),
     },
@@ -1981,7 +1982,7 @@ describe('InputController coordinator execution', () => {
     expect(fixture.deps.conversationController.createNew).not.toHaveBeenCalled();
   });
 
-  it('starts title generation independently of the execution session', async () => {
+  it('fork ari: first message only sets the fallback title, the AI title waits for a reply', async () => {
     const generateTitle = jest.fn().mockResolvedValue(undefined);
     const fixture = createFixture({
       getTitleGenerationService: () => ({ generateTitle }) as any,
@@ -1990,12 +1991,50 @@ describe('InputController coordinator execution', () => {
 
     await fixture.controller.sendMessage({ content: 'title this' });
 
-    expect(generateTitle).toHaveBeenCalledWith(
-      'conversation-1',
-      'title this',
-      expect.any(Function),
-    );
+    expect(fixture.deps.conversationController.generateFallbackTitle).toHaveBeenCalledWith('title this');
+    expect(fixture.plugin.renameConversation).toHaveBeenCalledWith('conversation-1', 'Fallback title');
+    expect(generateTitle).not.toHaveBeenCalled();
     expect(fixture.coordinator.execute).toHaveBeenCalledTimes(1);
+  });
+
+  it('fork ari: a tool-using first turn (several assistant messages) still counts as turn 1', () => {
+    const fixture = createFixture();
+    const gen = fixture.deps.conversationController.generateTitleFromMessages as jest.Mock;
+    fixture.state.currentConversationId = 'conversation-1';
+    fixture.state.addMessage({ id: 'u1', role: 'user', content: 'sprawdź', timestamp: 1 });
+    fixture.state.addMessage({ id: 'a1', role: 'assistant', content: 'Sprawdzam.', timestamp: 2 });
+    fixture.state.addMessage({ id: 'a2', role: 'assistant', content: '', timestamp: 3 });
+    fixture.state.addMessage({ id: 'a3', role: 'assistant', content: 'Gotowe.', timestamp: 4 });
+
+    (fixture.controller as any).refreshTitleAfterTurn();
+
+    expect(gen).toHaveBeenCalledWith('conversation-1', expect.any(Array), 'start', false, undefined, false);
+  });
+
+  it('fork ari: AI title after the 1st and 3rd reply (start) and the 15th (recent)', () => {
+    const fixture = createFixture();
+    const gen = fixture.deps.conversationController.generateTitleFromMessages as jest.Mock;
+    fixture.state.currentConversationId = 'conversation-1';
+    const addExchange = (i: number) => {
+      fixture.state.addMessage({ id: `u${i}`, role: 'user', content: `q${i}`, timestamp: i });
+      fixture.state.addMessage({ id: `a${i}`, role: 'assistant', content: `r${i}`, timestamp: i });
+    };
+    const windows: Array<string | null> = [];
+    for (let i = 1; i <= 16; i++) {
+      addExchange(i);
+      gen.mockClear();
+      (fixture.controller as any).refreshTitleAfterTurn();
+      const call = gen.mock.calls[0];
+      // thresholds are unconditional; other turns only self-heal an untitled session
+      windows.push(call && call[5] === false ? call[2] : null);
+    }
+    expect(windows[0]).toBe('start');
+    expect(windows[1]).toBeNull();
+    expect(windows[2]).toBe('start');
+    expect(windows[14]).toBe('recent');
+    expect(windows.filter(Boolean)).toHaveLength(3);
+    expect(gen.mock.calls[0][5]).toBe(true); // turn 16: self-heal only
+    expect(gen).not.toHaveBeenCalledWith('other', expect.anything(), expect.anything());
   });
 
   it('creates the first-turn conversation with its frozen Linked content', async () => {

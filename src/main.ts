@@ -996,6 +996,8 @@ export default class ClaudianPlugin extends Plugin {
       externalContextPaths: meta.externalContextPaths,
       usage: meta.usage,
       titleGenerationStatus: meta.titleGenerationStatus,
+      titleLocked: meta.titleLocked,
+      titleGenerationError: meta.titleGenerationError,
       resumeAtMessageId: meta.resumeAtMessageId,
     };
   }

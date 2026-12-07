@@ -4,6 +4,7 @@ import type {
   ChatRewindConflict,
   ChatRewindMode,
 } from '../../../core/execution';
+import { buildTitleExcerpt } from '../../../core/prompt/titleGeneration';
 import type { ProviderIconSvg, TitleGenerationService } from '../../../core/providers/types';
 import type {
   ChatMessage,
@@ -2314,6 +2315,8 @@ export class ConversationController {
 
       try {
         await this.deps.plugin.renameConversation(convId, newTitle);
+        // Fork (ari): ręczna nazwa wygrywa z automatem tytułów.
+        await this.deps.plugin.updateConversation(convId, { titleLocked: true });
         options.onRerender();
       } catch {
         new Notice('Failed to rename conversation');
@@ -2444,53 +2447,84 @@ export class ConversationController {
     return `${autoTitle}${suffix}`;
   }
 
-  /** Regenerates AI title for a conversation. */
+  /** Regenerates AI title for a conversation (explicit user action: ignores the lock). */
   async regenerateTitle(conversationId: string): Promise<void> {
+    const fullConv = await this.deps.plugin.getConversationById(conversationId);
+    if (!fullConv || fullConv.messages.length < 1) return;
+    const window = fullConv.messages.length > 8 ? 'recent' : 'start';
+    await this.generateTitleFromMessages(conversationId, fullConv.messages, window, true, fullConv);
+  }
+
+  /**
+   * Fork (ari): title from a conversation excerpt, not from the first prompt alone.
+   * `force` = explicit user request; otherwise a user-locked title is left alone.
+   */
+  async generateTitleFromMessages(
+    conversationId: string,
+    messages: readonly ChatMessage[],
+    window: 'start' | 'recent',
+    force = false,
+    knownConversation?: Conversation,
+    /** Only when the session never had an AI title attempt (self-heal; no retry loop on failures). */
+    onlyIfUntitled = false,
+  ): Promise<void> {
     const { plugin } = this.deps;
     if (!plugin.settings.enableAutoTitleGeneration) return;
 
-    // Title generation is delegated to the active provider service
-    const fullConv = await plugin.getConversationById(conversationId);
-    if (!fullConv || fullConv.messages.length < 1) return;
+    const conv = knownConversation ?? await plugin.getConversationById(conversationId);
+    if (!conv) return;
+    if (conv.titleLocked && !force) return;
+    if (onlyIfUntitled && conv.titleGenerationStatus !== undefined) return;
 
     const titleService = this.deps.getTitleGenerationService();
     if (!titleService) return;
+    // Bez słowa użytkownika nie ma czego tytułować (np. same odpowiedzi po imporcie).
+    if (!messages.some(m => m.role === 'user')) return;
 
-    // Find first user message by role (not by index)
-    const firstUserMsg = fullConv.messages.find(m => m.role === 'user');
-    if (!firstUserMsg) return;
-
-    const userContent = firstUserMsg.displayContent
-      ?? extractUserDisplayContent(firstUserMsg.content)
-      ?? firstUserMsg.content;
+    const excerpt = buildTitleExcerpt(
+      messages
+        .filter(m => !m.isRebuiltContext)
+        .map(m => ({
+          role: m.role,
+          text: m.role === 'user'
+            ? (m.displayContent ?? extractUserDisplayContent(m.content) ?? m.content)
+            : m.content,
+        })),
+      window,
+    );
+    if (!excerpt) return;
 
     // Store current title to check if user renames during generation
-    const expectedTitle = fullConv.title;
+    const expectedTitle = conv.title;
 
-    // Set pending status before starting generation
     await plugin.updateConversation(conversationId, { titleGenerationStatus: 'pending' });
     this.updateHistoryDropdown();
 
-    // Fire async AI title generation
     await titleService.generateTitle(
       conversationId,
-      userContent,
+      excerpt,
       async (convId, result) => {
-        // Check if conversation still exists and user hasn't manually renamed
         const currentConv = await plugin.getConversationById(convId);
         if (!currentConv) return;
 
-        // Only apply AI title if user hasn't manually renamed (title still matches expected)
         const userManuallyRenamed = currentConv.title !== expectedTitle;
 
         if (result.success && !userManuallyRenamed) {
           await plugin.renameConversation(convId, result.title);
-          await plugin.updateConversation(convId, { titleGenerationStatus: 'success' });
+          await plugin.updateConversation(convId, {
+            titleGenerationStatus: 'success',
+            titleGenerationError: undefined,
+            // Explicit regenerate hands control back to the automat.
+            ...(force ? { titleLocked: false } : {}),
+          });
         } else if (!userManuallyRenamed) {
-          // Keep existing title, mark as failed (only if user hasn't renamed)
-          await plugin.updateConversation(convId, { titleGenerationStatus: 'failed' });
+          const error = String((result.success ? null : result.error) ?? 'unknown');
+          console.warn(`[Claudian] title generation failed (${convId}): ${error}`);
+          await plugin.updateConversation(convId, {
+            titleGenerationStatus: 'failed',
+            titleGenerationError: error.slice(0, 300),
+          });
         } else {
-          // User manually renamed, clear the status (user's choice takes precedence)
           await plugin.updateConversation(convId, { titleGenerationStatus: undefined });
         }
         this.updateHistoryDropdown();
