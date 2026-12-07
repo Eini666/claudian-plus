@@ -3997,6 +3997,23 @@ describe('ConversationController - regenerateTitle callback branches', () => {
     });
   });
 
+  it('fork ari: titles from the cached conversation when hydration races a save (getConversationById → null)', async () => {
+    const msgs = [{ role: 'user', content: 'Hello' }, { role: 'assistant', content: 'Hi' }];
+    const conv = { id: 'conv-1', title: 'Fallback', messages: msgs };
+    (deps.plugin.getConversationById as jest.Mock).mockResolvedValue(null);
+    (deps.plugin as any).getConversationSync = jest.fn().mockReturnValue(conv);
+    mockTitleService.generateTitle.mockImplementation(
+      async (_c: string, _u: string, callback: any) => {
+        await callback('conv-1', { success: true, title: 'Hello — powitanie' });
+      },
+    );
+
+    await controller.generateTitleFromMessages('conv-1', msgs as any, 'start');
+
+    expect(mockTitleService.generateTitle).toHaveBeenCalledTimes(1);
+    expect(deps.plugin.renameConversation).toHaveBeenCalledWith('conv-1', 'Hello — powitanie');
+  });
+
   it('fork ari: self-heal titles only a session that never had an AI title attempt', async () => {
     const msgs = [{ role: 'user', content: 'Hello' }, { role: 'assistant', content: 'Hi' }];
     (deps.plugin.getConversationById as jest.Mock).mockResolvedValue({

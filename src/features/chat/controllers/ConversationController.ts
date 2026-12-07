@@ -2640,7 +2640,11 @@ export class ConversationController {
     const { plugin } = this.deps;
     if (!plugin.settings.enableAutoTitleGeneration) return;
 
-    const conv = knownConversation ?? await plugin.getConversationById(conversationId);
+    // Obiekt z pamięci, nie `getConversationById`: to drugie nawadnia rozmowę i zwraca null,
+    // gdy w międzyczasie ktoś ją zapisze — a na końcu tury zapis idzie zawsze (wyścig, 07.12).
+    const conv = knownConversation
+      ?? plugin.getConversationSync?.(conversationId)
+      ?? await plugin.getConversationById(conversationId);
     if (!conv) return;
     if (conv.titleLocked && !force) return;
     if (onlyIfUntitled && conv.titleGenerationStatus !== undefined) return;
@@ -2673,7 +2677,8 @@ export class ConversationController {
       conversationId,
       excerpt,
       async (convId, result) => {
-        const currentConv = await plugin.getConversationById(convId);
+        const currentConv = plugin.getConversationSync?.(convId)
+          ?? await plugin.getConversationById(convId);
         if (!currentConv) return;
 
         const userManuallyRenamed = currentConv.title !== expectedTitle;
