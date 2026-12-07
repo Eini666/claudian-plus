@@ -46,6 +46,7 @@ import { commitProvisionalTab } from './tabs/TabLifecycle';
 import { TabManager } from './tabs/TabManager';
 import { togglePlanMode } from './tabs/TabProviderState';
 import type { AssembledTabRuntime, TabId } from './tabs/types';
+import { ConversationStatusStrip } from './ui/ConversationStatusStrip';
 import { recalculateUsageForModel } from './utils/usageInfo';
 
 type LoadableView = {
@@ -94,6 +95,8 @@ export class ClaudianView extends ItemView {
   private historyDropdown: HTMLElement | null = null;
   private historyRenderAbortController: AbortController | null = null;
   private sessionSidebarEl: HTMLElement | null = null;
+  /** Fork (ari): pasek stanu bieżącej rozmowy nad listą sesji. */
+  private statusStrip: ConversationStatusStrip | null = null;
   private sidebarSurfaceTrackEl: HTMLElement | null = null;
   private sessionSurfaceEl: HTMLElement | null = null;
   private sessionSidebarResizerEl: HTMLElement | null = null;
@@ -490,8 +493,38 @@ export class ClaudianView extends ItemView {
       .catch(() => undefined);
   }
 
+  /** Fork (ari): dane paska stanu z aktywnej karty; null = brak rozmowy, pasek schowany. */
+  private getStatusStripSource() {
+    const tab = this.tabManager?.getActiveTab();
+    const conversationId = tab?.conversationId;
+    if (!tab || !conversationId) return null;
+    const meta = this.plugin.getConversationList().find(item => item.id === conversationId);
+    return {
+      title: meta?.title || 'Nowa rozmowa',
+      usage: tab.state?.usage ?? null,
+      messages: tab.state?.messages ?? [],
+      backgroundWork: tab.executionCoordinator?.backgroundWork ?? null,
+    };
+  }
+
+  private openStripFile(path: string): void {
+    const normalized = path.replace(/\\/g, '/');
+    const adapter = this.app.vault.adapter as { getBasePath?: () => string };
+    const base = adapter.getBasePath?.().replace(/\\/g, '/');
+    const relative = base && normalized.toLowerCase().startsWith(`${base.toLowerCase()}/`)
+      ? normalized.slice(base.length + 1)
+      : null;
+    if (!relative) {
+      new Notice(`Plik poza vaultem: ${path}`);
+      return;
+    }
+    void this.app.workspace.openLinkText(relative, '', 'tab');
+  }
+
   async onClose() {
     this.viewShutdownStarted = true;
+    this.statusStrip?.destroy();
+    this.statusStrip = null;
     this.findBar?.destroy();
     this.findBar = null;
     const lifecycleRevision = (this.viewLifecycleRevision ?? 0) + 1;
@@ -631,6 +664,13 @@ export class ClaudianView extends ItemView {
     this.sessionSurfaceEl = this.sidebarSurfaceTrackEl.createDiv({
       cls: 'claudian-session-surface',
     });
+    // Fork (ari): pasek żyje w powierzchni sesji; po każdym przerysowaniu wraca na górę.
+    this.statusStrip?.destroy();
+    this.statusStrip = new ConversationStatusStrip(
+      this.sessionSurfaceEl,
+      () => this.getStatusStripSource(),
+      path => this.openStripFile(path),
+    );
   }
 
   /**
@@ -1066,6 +1106,7 @@ export class ClaudianView extends ItemView {
       this.sessionGroupToggleButtonEl = null;
       this.renderHistorySurface(sessionSurfaceEl, abortController.signal, 'sessions');
       this.buildSessionHeaderActions(sessionSurfaceEl);
+      this.statusStrip?.attachTo(sessionSurfaceEl);
       if (shouldRestoreSearchFocus) {
         this.focusSessionSearchInput();
       }
