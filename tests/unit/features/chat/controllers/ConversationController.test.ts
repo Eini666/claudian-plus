@@ -2774,6 +2774,7 @@ describe('ConversationController', () => {
         expect(menu.items.map(item => item.title)).toEqual([
           'Pin',
           'Rename',
+          'Regenerate title',
           'Archive',
         ]);
       });
@@ -2854,6 +2855,7 @@ describe('ConversationController', () => {
         expect(menu.items.map(menuItem => menuItem.title)).toEqual([
           'Pin',
           'Rename',
+          'Regenerate title',
           'Archive',
         ]);
       });
@@ -2884,7 +2886,7 @@ describe('ConversationController', () => {
           }>;
         }).instances.at(-1)!;
         expect(menu.useNativeMenu).toBe(false);
-        expect(menu.items.map(item => item.title)).toEqual(['Pin', 'Rename', 'Archive']);
+        expect(menu.items.map(item => item.title)).toEqual(['Pin', 'Rename', 'Regenerate title', 'Archive']);
 
         const archivedContainer = createMockEl();
         (deps.plugin.getConversationList as jest.Mock).mockReturnValue([

@@ -2354,6 +2354,15 @@ export class ConversationController {
         .onClick(() => {
           this.showRenameEditor(item, conversationId, title, options);
         }));
+      // Fork (ari): ręczne przegenerowanie tytułu dla każdej sesji (↻ w wierszu jest tylko przy „failed”).
+      menu.addItem((menuItem) => menuItem
+        .setTitle('Regenerate title')
+        .onClick(() => {
+          void this.runHistoryAction(
+            () => this.regenerateTitle(conversationId),
+            'Failed to regenerate title',
+          );
+        }));
       const projectActions = options.projectActions;
       if (projectActions) {
         menu.addItem((menuItem) => menuItem
