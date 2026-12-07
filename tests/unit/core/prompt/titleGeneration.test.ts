@@ -1,6 +1,7 @@
 import {
   buildTitleExcerpt,
   buildTitleGenerationSystemPrompt,
+  parseTitleGenerationResponse,
   resolveTitleGenerationLocale,
   TITLE_GENERATION_SYSTEM_PROMPT,
 } from '@/core/prompt/titleGeneration';
@@ -103,8 +104,15 @@ describe('titleGeneration', () => {
     });
   });
 
-  it('asks for the "Topic — action" structure', () => {
-    expect(TITLE_GENERATION_SYSTEM_PROMPT).toContain('<Topic> — <what is being done>');
+  it('asks for the "Topic - action" structure with a plain hyphen', () => {
+    expect(TITLE_GENERATION_SYSTEM_PROMPT).toContain('<Topic> - <what is being done>');
+    expect(TITLE_GENERATION_SYSTEM_PROMPT).toContain('never an em or en dash');
+  });
+
+  it('fork ari: replaces em and en dashes in the model output with a plain hyphen', () => {
+    expect(parseTitleGenerationResponse('Obsidian — komunikaty HTML Reader')).toBe('Obsidian - komunikaty HTML Reader');
+    expect(parseTitleGenerationResponse('Ostoja–audyt renderu')).toBe('Ostoja - audyt renderu');
+    expect(parseTitleGenerationResponse('Licznik migawki - CR3')).toBe('Licznik migawki - CR3');
   });
 
   it('uses the i18n default when both stored locales are invalid', () => {

@@ -14,7 +14,7 @@ const TITLE_GENERATION_SYSTEM_PROMPT_BASE = `You are a specialist in summarizing
 
 **Rules**:
 1.  **Format**: Use sentence case when the target language has letter case. No surrounding quotes or trailing punctuation.
-2.  **Structure**: \`<Topic> — <what is being done>\`. Topic = the project, tool, repo or thing the work is about (a proper name when there is one). The second part prefers concise, action-led wording when natural for the selected language. Examples: "Ostoja — audyt renderu WebGL", "Membrick — ocena repo", "Lightshot kontra PrtScn".
+2.  **Structure**: \`<Topic> - <what is being done>\` (plain hyphen, never an em or en dash). Topic = the project, tool, repo or thing the work is about (a proper name when there is one). The second part prefers concise, action-led wording when natural for the selected language. Examples: "Ostoja - audyt renderu WebGL", "Membrick - ocena repo", "Lightshot kontra PrtScn".
 3.  **Source**: Judge by what the conversation actually works on, not by greetings or the first sentence. When the topic changed, title the current topic.
 4.  **Forbidden**: "Conversation with...", "Help me...", "Question about...", "I need...", the assistant's name.
 5.  **Tech Context**: Include the primary programming language or framework only when it is relevant and confidently identifiable.`;
@@ -111,6 +111,8 @@ export function parseTitleGenerationResponse(responseText: string): string | nul
   }
 
   title = title.replace(/[.!?:;,]+$/, '');
+  // Fork (ari): modele wstawiają pauzę/półpauzę mimo instrukcji — zwykły myślnik w kodzie.
+  title = title.replace(/\s*[—–]\s*/g, ' - ');
 
   if (title.length > MAX_TITLE_LENGTH) {
     title = `${title.slice(0, MAX_TITLE_LENGTH - 3)}...`;
