@@ -20,6 +20,7 @@ function createDeps(
       createProject: jest.fn(async (name: string) => ({ id: 'new', name, createdAt: 9 })),
       renameProject: jest.fn().mockResolvedValue(undefined),
       setProjectPinned: jest.fn().mockResolvedValue(undefined),
+      setProjectColor: jest.fn().mockResolvedValue(undefined),
       deleteProject: jest.fn().mockResolvedValue(undefined),
       setConversationProject: jest.fn().mockResolvedValue(undefined),
     },

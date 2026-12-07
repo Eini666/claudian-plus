@@ -35,6 +35,7 @@ function createActions(): jest.Mocked<ProjectListActions> {
     startProjectConversation: jest.fn().mockResolvedValue(undefined),
     renameProject: jest.fn().mockResolvedValue(undefined),
     setProjectPinned: jest.fn().mockResolvedValue(undefined),
+    setProjectColor: jest.fn().mockResolvedValue(undefined),
     archiveProject: jest.fn().mockResolvedValue(undefined),
     deleteProject: jest.fn().mockResolvedValue(undefined),
     chooseProjectFor: jest.fn().mockResolvedValue(undefined),
@@ -54,12 +55,13 @@ function render(
   conversations: Partial<ConversationMeta>[],
   projects: ProjectRecord[],
   extra: Record<string, unknown> = {},
+  controller: ConversationController = createController(conversations),
 ) {
   const container = createMockEl();
   const projectActions = createActions();
   const onGroupCollapseChange = jest.fn();
   const onRerender = jest.fn();
-  createController(conversations).renderHistoryDropdown(container, {
+  controller.renderHistoryDropdown(container, {
     onSelectConversation: jest.fn(),
     onRerender,
     showPinnedSection: true,
@@ -74,9 +76,22 @@ function render(
   return { container, projectActions, onGroupCollapseChange, onRerender };
 }
 
-function projectHeader(container: any, projectId: string): any {
-  return container.querySelectorAll('.claudian-session-group-header--project')
-    .find((header: any) => header.getAttribute('data-project-id') === projectId);
+// Fork (ari): projekty w panelu to pigułki-filtry (makieta mockup-prawy-panel-kolory.html).
+function projectChip(container: any, projectId: string): any {
+  return container.querySelectorAll('.claudian-ari-chip--project')
+    .find((chip: any) => chip.getAttribute('data-project-id') === projectId);
+}
+
+function chipLabels(container: any): string[] {
+  return container.querySelectorAll('.claudian-ari-chip--project')
+    .map((chip: any) => chip.querySelector('.claudian-ari-chip-label').textContent);
+}
+
+function openChipMenu(container: any, projectId: string): string[] {
+  projectChip(container, projectId).dispatchEvent({
+    type: 'contextmenu', preventDefault: jest.fn(), stopPropagation: jest.fn(),
+  });
+  return lastMenu().items.map(item => item.title);
 }
 
 describe('Project sections on the session list', () => {
@@ -85,7 +100,7 @@ describe('Project sections on the session list', () => {
     (Menu as unknown as { instances: unknown[] }).instances.length = 0;
   });
 
-  it('renders projects between Pinned and Sessions without duplicating their sessions', () => {
+  it('renders project chips between Pinned and Sessions; project sessions stay in the list', () => {
     const { container } = render([
       { id: 'a1', title: 'Alpha one', createdAt: 1, lastActivityAt: 5, projectId: 'a' },
       { id: 'b1', title: 'Beta one', createdAt: 1, lastActivityAt: 4, projectId: 'b' },
@@ -97,54 +112,78 @@ describe('Project sections on the session list', () => {
     const sectionClasses = list.children.map((child: any) => child.className);
     expect(sectionClasses).toEqual([
       'claudian-history-section claudian-history-section--pinned',
-      'claudian-history-section claudian-history-section--projects',
+      'claudian-history-section claudian-history-section--projects claudian-ari-projects',
       'claudian-history-section claudian-history-section--sessions',
     ]);
     const projects = container.querySelector('.claudian-history-section--projects');
     expect(projects.querySelector('.claudian-history-section-label').textContent)
       .toBe(t('chat.projects.section'));
-    expect(projects.querySelectorAll('.claudian-session-group-label')
-      .map((label: any) => label.textContent)).toEqual(['Alpha', 'Beta']);
-    expect(titles(projects)).toEqual(['Alpha one', 'Beta one']);
-    expect(titles(container.querySelector('.claudian-history-section--sessions'))).toEqual(['Free']);
-    expect(projectHeader(container, 'a').querySelector('.claudian-session-group-count').textContent)
+    expect(chipLabels(projects)).toEqual(['Alpha', 'Beta']);
+    expect(titles(projects)).toEqual([]);
+    expect(titles(container.querySelector('.claudian-history-section--sessions')))
+      .toEqual(['Alpha one', 'Beta one', 'Free']);
+    expect(titles(container.querySelector('.claudian-history-section--pinned'))).toEqual(['Pinned']);
+    expect(projectChip(container, 'a').querySelector('.claudian-ari-chip-count').textContent)
       .toBe('1');
   });
 
-  it('keeps a collapsed project empty and toggles it through the collapse callback', () => {
-    const { container, onGroupCollapseChange, onRerender } = render(
-      [{ id: 'a1', title: 'Alpha one', createdAt: 1, lastActivityAt: 1, projectId: 'a' }],
-      [projectA],
-      { collapsedGroupKeys: new Set(['project:a']) },
-    );
+  it('filters the session list by a project chip and clears the filter from the Sessions header', () => {
+    const conversations = [
+      { id: 'a1', title: 'Alpha one', createdAt: 1, lastActivityAt: 2, projectId: 'a' },
+      { id: 'free', title: 'Free', createdAt: 1, lastActivityAt: 1 },
+      { id: 'pin', title: 'Pinned', createdAt: 1, lastActivityAt: 0, isPinned: true },
+    ];
+    const controller = createController(conversations);
+    const first = render(conversations, [projectA], {}, controller);
+    projectChip(first.container, 'a').click();
+    expect(first.onRerender).toHaveBeenCalledTimes(1);
 
-    expect(titles(container)).toEqual([]);
-    const header = projectHeader(container, 'a');
-    expect(header.getAttribute('aria-expanded')).toBe('false');
-    header.click();
-    expect(onGroupCollapseChange).toHaveBeenCalledWith('project:a', false);
-    expect(onRerender).toHaveBeenCalled();
+    const filtered = render(conversations, [projectA], {}, controller);
+    expect(titles(filtered.container.querySelector('.claudian-history-section--sessions')))
+      .toEqual(['Alpha one']);
+    expect(titles(filtered.container.querySelector('.claudian-history-section--pinned')))
+      .toEqual(['Pinned']);
+    expect(projectChip(filtered.container, 'a').getAttribute('aria-pressed')).toBe('true');
+    const filterChip = filtered.container.querySelector('.claudian-ari-filter-chip');
+    expect(filterChip.querySelector('.claudian-ari-chip-label').textContent).toBe('Alpha');
+
+    filterChip.click();
+    const cleared = render(conversations, [projectA], {}, controller);
+    expect(titles(cleared.container.querySelector('.claudian-history-section--sessions')))
+      .toEqual(['Alpha one', 'Free']);
+    expect(cleared.container.querySelector('.claudian-ari-filter-chip')).toBeNull();
   });
 
-  it('shows a pinned project with its header inside Pinned, not in Projects', () => {
+  it('shows a pinned project first and marked in Projects, not in Pinned', () => {
     const { container } = render(
-      [{ id: 'a1', title: 'Alpha one', createdAt: 1, lastActivityAt: 1, projectId: 'a' }],
-      [{ ...projectA, isPinned: true }, projectB],
+      [{ id: 'a1', title: 'Alpha one', createdAt: 1, lastActivityAt: 1, projectId: 'b' }],
+      [projectA, { ...projectB, isPinned: true }],
     );
 
-    const pinned = container.querySelector('.claudian-history-section--pinned');
-    expect(projectHeader(pinned, 'a')).toBeDefined();
-    expect(titles(pinned)).toEqual(['Alpha one']);
-    const projects = container.querySelector('.claudian-history-section--projects');
-    expect(projectHeader(projects, 'a')).toBeUndefined();
-    expect(projectHeader(projects, 'b')).toBeDefined();
+    expect(chipLabels(container.querySelector('.claudian-history-section--projects')))
+      .toEqual(['Beta', 'Alpha']);
+    expect(projectChip(container, 'b').hasClass('is-pinned')).toBe(true);
+    expect(projectChip(container, 'a').hasClass('is-pinned')).toBe(false);
+    expect(container.querySelector('.claudian-history-section--pinned')).toBeNull();
   });
 
-  it('shows the empty-state text for a project without sessions', () => {
+  it('shows a project without sessions as a chip with count 0', () => {
     const { container } = render([], [projectA]);
 
-    expect(container.querySelector('.claudian-session-group-empty').textContent)
-      .toBe(t('chat.projects.empty'));
+    expect(projectChip(container, 'a').querySelector('.claudian-ari-chip-count').textContent)
+      .toBe('0');
+  });
+
+  it('colors the chip and the project sessions with the project color', () => {
+    const { container } = render(
+      [{ id: 'a1', title: 'Alpha one', createdAt: 1, lastActivityAt: 1, projectId: 'a' }],
+      [{ ...projectA, color: '#7cc47a' }],
+    );
+
+    expect(projectChip(container, 'a').style['--ari-project-color']).toBe('#7cc47a');
+    const item = container.querySelectorAll('.claudian-history-item')
+      .find((el: any) => el.getAttribute('data-conversation-id') === 'a1');
+    expect(item.hasClass('claudian-history-item--project-color')).toBe(true);
   });
 
   it('keeps the New project button reachable with zero projects', () => {
@@ -159,32 +198,32 @@ describe('Project sections on the session list', () => {
     expect(projectActions.createProject).toHaveBeenCalledTimes(1);
   });
 
-  it('starts a project session from the row + button', () => {
+  it('starts a project session from the chip menu', () => {
     const { container, projectActions } = render([], [projectA]);
 
-    const plus = projectHeader(container, 'a').querySelectorAll('.claudian-session-group-new-action')[0];
-    expect(plus.getAttribute('aria-label')).toBe(t('chat.projects.newSession'));
-    plus.click();
+    openChipMenu(container, 'a');
+    expect(lastMenu().items[0].title).toBe(t('chat.projects.newSession'));
+    lastMenu().items[0].clickHandler?.();
     expect(projectActions.startProjectConversation).toHaveBeenCalledWith('a');
   });
 
-  it('offers five project menu items and Unpin for a pinned project', () => {
+  it('offers six chip menu items (with Kolor…) and Unpin for a pinned project', () => {
     const { container, projectActions } = render([], [projectA, { ...projectB, isPinned: true }]);
 
-    projectHeader(container, 'a').querySelector('.claudian-project-menu-action').click();
-    expect(lastMenu().items.map(item => item.title)).toEqual([
+    expect(openChipMenu(container, 'a')).toEqual([
       t('chat.projects.newSession'),
+      'Kolor…',
       t('chat.projects.pin'),
       t('chat.projects.rename'),
       t('chat.projects.archiveAll'),
       t('chat.projects.delete'),
     ]);
-    lastMenu().items[3].clickHandler?.();
+    lastMenu().items[4].clickHandler?.();
     expect(projectActions.archiveProject).toHaveBeenCalledWith('a');
 
-    projectHeader(container, 'b').querySelector('.claudian-project-menu-action').click();
-    expect(lastMenu().items[1].title).toBe(t('chat.projects.unpin'));
-    lastMenu().items[1].clickHandler?.();
+    openChipMenu(container, 'b');
+    expect(lastMenu().items[2].title).toBe(t('chat.projects.unpin'));
+    lastMenu().items[2].clickHandler?.();
     expect(projectActions.setProjectPinned).toHaveBeenCalledWith('b', false);
   });
 
@@ -199,7 +238,7 @@ describe('Project sections on the session list', () => {
     expect(titles(container.querySelector('.claudian-history-section--sessions'))).toEqual(['Alpha one']);
   });
 
-  it('lets project membership win over Linked content grouping', () => {
+  it('keeps a project session in its Linked content group; the project is a chip', () => {
     const { container } = render([
       {
         id: 'a1',
@@ -211,8 +250,9 @@ describe('Project sections on the session list', () => {
       },
     ], [projectA], { organization: 'linked-content' });
 
-    expect(titles(container.querySelector('.claudian-history-section--projects'))).toEqual(['Alpha note']);
-    expect(titles(container.querySelector('.claudian-history-section--sessions'))).toEqual([]);
+    expect(titles(container.querySelector('.claudian-history-section--projects'))).toEqual([]);
+    expect(chipLabels(container)).toEqual(['Alpha']);
+    expect(titles(container.querySelector('.claudian-history-section--sessions'))).toEqual(['Alpha note']);
   });
 
   describe('conversation row menu', () => {

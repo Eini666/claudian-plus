@@ -69,6 +69,19 @@ describe('ProjectStore', () => {
     expect(persist).toHaveBeenCalledTimes(2);
   });
 
+  it('fork ari: sets, keeps and clears a project color', async () => {
+    const { store, settings, persist } = createFixture([p1, p2]);
+
+    await expect(store.setColor('p1', '#7cc47a')).resolves.toBe(true);
+    await expect(store.setColor('p1', '#7cc47a')).resolves.toBe(false);
+    await expect(store.setColor('missing', '#7cc47a')).resolves.toBe(false);
+    expect(settings.projects).toEqual([{ ...p1, color: '#7cc47a' }, p2]);
+
+    await expect(store.setColor('p1', null)).resolves.toBe(true);
+    expect(settings.projects).toEqual([p1, p2]);
+    expect(persist).toHaveBeenCalledTimes(2);
+  });
+
   it('ignores unchanged, blank or unknown rename and pin requests', async () => {
     const { store, settings, persist } = createFixture([p1]);
 

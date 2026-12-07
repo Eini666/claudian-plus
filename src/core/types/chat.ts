@@ -187,6 +187,8 @@ export interface ProjectRecord {
   name: string;
   createdAt: number;
   isPinned?: boolean;
+  /** Fork (ari): project color (hex) for chips, list stripe and label. */
+  color?: string;
 }
 
 /** Lightweight conversation metadata for the history dropdown. */

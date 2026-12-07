@@ -66,6 +66,141 @@
   content: "·";
 }
 
+/* Pigułki: przypięte sesje i projekty */
+.claudian-session-sidebar .claudian-ari-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 2px 10px 6px;
+}
+
+.claudian-session-sidebar .claudian-ari-chip {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 12px;
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.claudian-session-sidebar .claudian-ari-chip:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.claudian-session-sidebar .claudian-ari-chip.is-active {
+  border-color: var(--ari-project-color, var(--ari-run));
+  color: var(--text-normal);
+}
+
+.claudian-session-sidebar .claudian-ari-chip.is-drop-target {
+  box-shadow: inset 0 0 0 1px var(--interactive-accent);
+}
+
+.claudian-session-sidebar .claudian-ari-chip-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.claudian-session-sidebar .claudian-ari-chip .claudian-rename-input {
+  min-width: 120px;
+}
+
+.claudian-session-sidebar .claudian-ari-chip-dot {
+  flex: 0 0 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ari-project-color, var(--text-faint));
+}
+
+.claudian-session-sidebar .claudian-ari-chip-count {
+  color: var(--text-faint);
+  font-family: var(--font-interface);
+  font-size: 11px;
+}
+
+.claudian-session-sidebar .claudian-ari-chip--project.is-pinned .claudian-ari-chip-label {
+  font-weight: 600;
+}
+
+/* Filtr projektu w nagłówku Sesji */
+.claudian-session-sidebar .claudian-ari-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: 8px;
+  padding: 1px 4px 1px 8px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ari-project-color, var(--ari-run)) 18%, transparent);
+  color: var(--ari-project-color, var(--ari-run));
+  font-size: 11px;
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.claudian-session-sidebar .claudian-ari-filter-chip-x svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* Kolor projektu przy sesji: kreska z lewej i nazwa w linii pod tytułem */
+.claudian-session-sidebar .claudian-history-item--project-color::after {
+  position: absolute;
+  inset-block: 7px;
+  inset-inline-start: 3px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--ari-project-color);
+  content: "";
+  opacity: 0.85;
+}
+
+.claudian-session-sidebar .claudian-history-item--project-color .claudian-history-item-meta-project {
+  color: var(--ari-project-color);
+}
+
+/* Wybór koloru projektu (popover na body) */
+.claudian-ari-color-popover {
+  position: fixed;
+  z-index: var(--layer-menu, 65);
+  display: grid;
+  grid-template-columns: repeat(5, 22px);
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-primary);
+  box-shadow: var(--shadow-s);
+}
+
+.claudian-ari-color-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--ari-swatch);
+  cursor: pointer;
+}
+
+.claudian-ari-color-swatch:hover,
+.claudian-ari-color-swatch.is-selected {
+  box-shadow: 0 0 0 2px var(--background-primary), 0 0 0 4px var(--text-muted);
+}
+
+.claudian-ari-color-swatch--none {
+  border: 1px dashed var(--text-faint);
+  background: transparent;
+}
+
 /* Wewnątrz sekcji projektu nazwa projektu pod tytułem to powtórzenie nagłówka. */
 .claudian-session-sidebar .claudian-session-group-body .claudian-history-item-meta-project {
   display: none;

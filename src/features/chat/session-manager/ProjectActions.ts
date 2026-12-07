@@ -14,6 +14,7 @@ export interface ProjectActionsDeps {
     | 'renameProject'
     | 'setConversationProject'
     | 'setProjectPinned'
+    | 'setProjectColor'
   >;
   /** Streaming or live background work in any open tab. */
   isConversationRunning(conversationId: string): boolean;
@@ -44,6 +45,10 @@ export class ProjectActions implements ProjectListActions {
 
   setProjectPinned(projectId: string, isPinned: boolean): Promise<void> {
     return this.deps.host.setProjectPinned(projectId, isPinned);
+  }
+
+  setProjectColor(projectId: string, color: string | null): Promise<void> {
+    return this.deps.host.setProjectColor(projectId, color);
   }
 
   async chooseProjectFor(conversationId: string): Promise<void> {

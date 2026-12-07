@@ -67,6 +67,15 @@ export class ProjectStore {
     });
   }
 
+  /** Fork (ari): null clears the color. */
+  setColor(id: string, color: string | null): Promise<boolean> {
+    return this.updateProject(id, (project) => {
+      if ((project.color ?? null) === color) return null;
+      const { color: _previous, ...rest } = project;
+      return color ? { ...rest, color } : rest;
+    });
+  }
+
   /** Removes the record and clears `projectId` on its conversations (they return to Sessions). */
   async delete(id: string): Promise<boolean> {
     let changed = false;

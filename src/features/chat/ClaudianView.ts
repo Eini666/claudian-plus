@@ -1115,9 +1115,15 @@ export class ClaudianView extends ItemView {
             navigationMode === 'history'
             && (signal.aborted || this.historyDropdown !== container)
           ) return;
+          const isTarget = (item: HTMLElement): boolean => (
+            item.getAttribute('data-conversation-id') === conversationId
+          );
+          // Fork (ari): przypięta sesja jest pigułką, nie wierszem listy.
           const targetItem = Array.from(
             container.querySelectorAll<HTMLElement>('.claudian-history-item'),
-          ).find(item => item.getAttribute('data-conversation-id') === conversationId);
+          ).find(isTarget) ?? Array.from(
+            container.querySelectorAll<HTMLElement>('.claudian-ari-chip--session'),
+          ).find(isTarget);
           if (!targetItem) return;
 
           if (navigationMode === 'history') {

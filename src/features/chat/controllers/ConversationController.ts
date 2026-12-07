@@ -31,10 +31,9 @@ import { createWelcomeElement, renderWelcomeContent } from '../rendering/Welcome
 import { findRewindContext } from '../rewind';
 import type { SubagentManager } from '../services/SubagentManager';
 import {
+  type ProjectChipsContext,
   type ProjectListActions,
-  type ProjectSectionContext,
-  renderProjectGroup,
-  renderProjectsSection,
+  renderProjectChipsSection,
 } from '../session-manager/ProjectSections';
 import { makeConversationDraggable, makeDropTarget } from '../session-manager/SessionDragDrop';
 import {
@@ -187,6 +186,8 @@ type HistoryScrollAnchor = {
 };
 
 export class ConversationController {
+  /** Fork (ari): project chip filter of the session sidebar (null = all sessions). */
+  private projectFilterId: string | null = null;
   private activeInlineRename: {
     cancel: () => void;
     input: HTMLInputElement;
@@ -842,7 +843,18 @@ export class ConversationController {
       && searchTerms.length === 0
       ? groupConversationsByProject(filteredConversations, options.projects, options.sort ?? 'last-updated')
       : null;
-    const listedConversations = projectGrouping?.rest ?? filteredConversations;
+    // Fork (ari): w panelu projekty to pigułki-filtry, a ich sesje zostają w liście czasowej.
+    if (
+      projectGrouping
+      && this.projectFilterId
+      && !options.projects?.some(project => project.id === this.projectFilterId)
+    ) {
+      this.projectFilterId = null;
+    }
+    const projectFilterId = projectGrouping ? this.projectFilterId : null;
+    const listedConversations = projectFilterId
+      ? filteredConversations.filter(conversation => conversation.projectId === projectFilterId)
+      : filteredConversations;
     const findConversation = (id: string): ConversationMeta | undefined => (
       allConversations.find(conversation => conversation.id === id)
     );
@@ -863,8 +875,9 @@ export class ConversationController {
       && pinnedLinkedContentPaths.has(conversation.linkedContentPath)
     );
     const pinnedContentConversations = listedConversations.filter(isInPinnedContentGroup);
+    // Przypięte widać zawsze, także przy filtrze projektu.
     const pinnedConversations = options.showPinnedSection
-      ? listedConversations.filter(conversation => (
+      ? filteredConversations.filter(conversation => (
           conversation.isPinned && !isInPinnedContentGroup(conversation)
         ))
       : [];
@@ -898,11 +911,9 @@ export class ConversationController {
     let pinnedList: HTMLElement | null = null;
     if (showSessionSections) {
       list = container.createDiv({ cls: 'claudian-history-list' });
-      const pinnedProjects = projectGrouping?.pinnedProjects ?? [];
       if (
         pinnedConversations.length > 0
         || pinnedContentSections.length > 0
-        || pinnedProjects.length > 0
       ) {
         const pinnedSection = list.createDiv({
           cls: 'claudian-history-section claudian-history-section--pinned',
@@ -928,7 +939,8 @@ export class ConversationController {
       }
 
       if (projectGrouping && projectActions) {
-        const projectContext: ProjectSectionContext = {
+        const projects = options.projects ?? [];
+        const projectContext: ProjectChipsContext = {
           projectActions,
           collapsedGroupKeys: options.collapsedGroupKeys,
           onGroupCollapseChange: options.onGroupCollapseChange,
@@ -937,11 +949,21 @@ export class ConversationController {
           renderConversation: (parent, conversation) => (
             this.renderHistoryConversationItem(parent, conversation, options)
           ),
+          activeProjectId: projectFilterId,
+          onProjectFilterChange: (projectId) => {
+            this.projectFilterId = projectId;
+            options.onRerender();
+          },
+          colorOf: projectId => projects.find(project => project.id === projectId)?.color,
+          isPinnedProject: projectId => (
+            projects.find(project => project.id === projectId)?.isPinned === true
+          ),
         };
-        for (const section of pinnedProjects) {
-          if (pinnedList) renderProjectGroup(pinnedList, section, true, projectContext);
-        }
-        renderProjectsSection(list, projectGrouping.projects, projectContext);
+        renderProjectChipsSection(
+          list,
+          [...projectGrouping.pinnedProjects, ...projectGrouping.projects],
+          projectContext,
+        );
       }
 
       const sessionsSection = list.createDiv({
@@ -963,6 +985,29 @@ export class ConversationController {
         cls: 'claudian-history-section-label',
         text: options.showArchivedSection ? 'Archived' : 'Sessions',
       });
+      const filteredProject = projectFilterId
+        ? options.projects?.find(project => project.id === projectFilterId)
+        : undefined;
+      if (filteredProject) {
+        const filterChip = sessionsHeader.createSpan({ cls: 'claudian-ari-filter-chip' });
+        if (filteredProject.color) {
+          filterChip.setCssProps({ '--ari-project-color': filteredProject.color });
+        }
+        filterChip.setAttribute('role', 'button');
+        filterChip.setAttribute('tabindex', '0');
+        filterChip.setAttribute('title', 'Pokaż wszystkie sesje');
+        filterChip.createSpan({ cls: 'claudian-ari-chip-label', text: filteredProject.name });
+        setIcon(filterChip.createSpan({ cls: 'claudian-ari-filter-chip-x' }), 'x');
+        const clearFilter = (event: Event): void => {
+          event.stopPropagation();
+          this.projectFilterId = null;
+          options.onRerender();
+        };
+        filterChip.addEventListener('click', clearFilter);
+        filterChip.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' || event.key === ' ') clearFilter(event);
+        });
+      }
       if (projectActions && !options.showArchivedSection) {
         makeDropTarget(
           sessionsHeader,
@@ -1074,8 +1119,16 @@ export class ConversationController {
         0,
         Math.max(0, visibleCount - renderedConversationCount),
       );
-      for (const conversation of visiblePinnedConversations) {
-        this.renderHistoryConversationItem(pinnedList, conversation, options);
+      if (projectGrouping && visiblePinnedConversations.length > 0) {
+        // Fork (ari): przypięte sesje jako pigułki.
+        const chips = pinnedList.createDiv({ cls: 'claudian-ari-chips' });
+        for (const conversation of visiblePinnedConversations) {
+          this.renderPinnedConversationChip(chips, conversation, options);
+        }
+      } else {
+        for (const conversation of visiblePinnedConversations) {
+          this.renderHistoryConversationItem(pinnedList, conversation, options);
+        }
       }
       renderedConversationCount += visiblePinnedConversations.length;
     }
@@ -1397,6 +1450,75 @@ export class ConversationController {
     }
   }
 
+  /** Fork (ari): pinned session as a chip — same click, menu, drag and state as a list row. */
+  private renderPinnedConversationChip(
+    parent: HTMLElement,
+    conversation: ConversationMeta,
+    options: HistoryRenderOptions,
+  ): void {
+    if (options.signal?.aborted) return;
+    const status = this.getHistoryConversationStatusForMetadata(conversation, options);
+    const isCurrent = status.openState === 'current';
+    const chip = parent.createDiv({
+      cls: [
+        'claudian-ari-chip',
+        'claudian-ari-chip--session',
+        isCurrent ? 'is-active' : '',
+      ].filter(Boolean).join(' '),
+    });
+    chip.setAttribute('data-conversation-id', conversation.id);
+    chip.setAttribute('role', 'button');
+    chip.setAttribute('tabindex', '0');
+    chip.setAttribute('title', conversation.title);
+    const projectColor = conversation.projectId
+      ? options.projects?.find(project => project.id === conversation.projectId)?.color
+      : undefined;
+    if (projectColor) chip.setCssProps({ '--ari-project-color': projectColor });
+    const statusKind = this.getSessionStatusIndicatorKind(status, options);
+    if (statusKind) {
+      this.createSessionStatusIndicator(chip, statusKind);
+    } else if (projectColor) {
+      chip.createSpan({ cls: 'claudian-ari-chip-dot' });
+    }
+    // Klasa tytułu z listy: inline rename podmienia właśnie ten element.
+    chip.createSpan({
+      cls: 'claudian-ari-chip-label claudian-history-item-title',
+      text: conversation.title,
+    });
+    if (options.sessionActionMode === 'active' && options.showPinnedSection) {
+      makeConversationDraggable(chip, conversation.id);
+    }
+
+    const open = (inNewTab: boolean): void => {
+      runConversationAction(
+        () => this.runHistoryAction(
+          () => (inNewTab && options.onOpenConversationInNewTab
+            ? options.onOpenConversationInNewTab(conversation.id, true)
+            : options.onSelectConversation(conversation.id)),
+          'Failed to load conversation',
+        ),
+        'Failed to load conversation',
+      );
+    };
+    chip.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (chip.querySelector('.claudian-rename-input')) return;
+      const inNewTab = this.isHistoryNewTabModifierClick(event);
+      if (isCurrent && !inNewTab) return;
+      open(inNewTab);
+    });
+    chip.addEventListener('keydown', (event) => {
+      if (event.target !== chip || (event.key !== 'Enter' && event.key !== ' ')) return;
+      event.preventDefault();
+      if (!isCurrent) open(false);
+    });
+    chip.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      this.showHistoryContextMenu(chip, conversation, isCurrent, options, event);
+    });
+  }
+
   private renderHistoryConversationItem(
     list: HTMLElement,
     conversation: ConversationMeta,
@@ -1439,6 +1561,13 @@ export class ConversationController {
     });
     item.setAttribute('data-open-state', openState);
     item.setAttribute('data-conversation-id', conversation.id);
+    const itemProjectColor = conversation.projectId
+      ? options.projects?.find(project => project.id === conversation.projectId)?.color
+      : undefined;
+    if (itemProjectColor) {
+      item.addClass('claudian-history-item--project-color');
+      item.setCssProps({ '--ari-project-color': itemProjectColor });
+    }
     if (options.sessionActionMode === 'active' && options.showPinnedSection) {
       makeConversationDraggable(item, conversation.id);
     }

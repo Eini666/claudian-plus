@@ -1454,6 +1454,10 @@ export default class ClaudianPlugin extends Plugin {
     if (await this.projectStore.setPinned(id, isPinned)) this.notifyConversationViewsChanged();
   }
 
+  async setProjectColor(id: string, color: string | null): Promise<void> {
+    if (await this.projectStore.setColor(id, color)) this.notifyConversationViewsChanged();
+  }
+
   async deleteProject(id: string): Promise<void> {
     if (await this.projectStore.delete(id)) this.notifyConversationViewsChanged();
   }

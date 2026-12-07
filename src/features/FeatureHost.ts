@@ -101,6 +101,7 @@ export interface FeatureHost {
   createProject(name: string): Promise<ProjectRecord | null>;
   renameProject(id: string, name: string): Promise<void>;
   setProjectPinned(id: string, isPinned: boolean): Promise<void>;
+  setProjectColor(id: string, color: string | null): Promise<void>;
   deleteProject(id: string): Promise<void>;
   setConversationProject(id: string, projectId: string | null): Promise<void>;
   rewriteLinkedContentPaths(

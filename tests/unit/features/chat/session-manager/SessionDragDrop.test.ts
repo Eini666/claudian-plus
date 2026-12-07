@@ -54,6 +54,7 @@ function createActions(): jest.Mocked<ProjectListActions> {
     startProjectConversation: jest.fn().mockResolvedValue(undefined),
     renameProject: jest.fn().mockResolvedValue(undefined),
     setProjectPinned: jest.fn().mockResolvedValue(undefined),
+    setProjectColor: jest.fn().mockResolvedValue(undefined),
     archiveProject: jest.fn().mockResolvedValue(undefined),
     deleteProject: jest.fn().mockResolvedValue(undefined),
     chooseProjectFor: jest.fn().mockResolvedValue(undefined),
@@ -91,8 +92,9 @@ function render(conversations: Partial<ConversationMeta>[], extra: Record<string
   return { container, projectActions, onSetConversationPinned };
 }
 
+// Fork (ari): projekt w panelu to pigułka; cel upuszczenia przeniesiony z wiersza projektu.
 function projectHeader(container: any): any {
-  return container.querySelector('.claudian-session-group-header--project');
+  return container.querySelector('.claudian-ari-chip--project');
 }
 
 function row(container: any, conversationId: string): any {
@@ -172,7 +174,7 @@ describe('Session list drop targets', () => {
     expect(row(archived.container, 'old').draggable).toBeFalsy();
   });
 
-  it('drop on a project row moves the conversation into that project', () => {
+  it('drop on a project chip moves the conversation into that project', () => {
     const { container, projectActions } = render(conversations);
 
     projectHeader(container).dispatchEvent(dragEvent('drop', carrying('free')));
