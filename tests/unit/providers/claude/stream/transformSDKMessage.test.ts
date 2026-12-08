@@ -124,6 +124,17 @@ describe('transformSDKMessage', () => {
           }]);
         expect(run({ ...base, outcome: 'success', stderr: '' })).toEqual([]);
       });
+
+      it('blokade kodem 2 pokazuje jako informacje, nie awarie', () => {
+        const base = { subtype: 'hook_response', hook_id: 'h', hook_name: 'Stop', hook_event: 'Stop', output: '', stdout: '' };
+        expect(run({ ...base, outcome: 'error', exit_code: 2, stderr: 'Hook linki-klikalne: nieklikalne\n- localhost:8787' }))
+          .toEqual([{
+            type: 'notice',
+            level: 'info',
+            label: 'Hook zablokował',
+            content: 'Stop — `Hook linki-klikalne: nieklikalne`',
+          }]);
+      });
     });
 
     it('yields context_compacted event for compact_boundary subtype', () => {

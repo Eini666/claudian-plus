@@ -558,6 +558,17 @@ function* transformCliSystemLine(message: Record<string, unknown>): Generator<Tr
       const detail = str(message.stderr).trim() || str(message.output).trim() || str(message.stdout).trim();
       const exitCode = typeof message.exit_code === 'number' ? ` · kod ${message.exit_code}` : '';
       const name = str(message.hook_name) || str(message.hook_event) || 'hook';
+      // Kod 2 to zamierzona blokada z uwagą dla modelu (SDK i tak raportuje ją jako 'error'), nie awaria hooka
+      if (message.exit_code === 2) {
+        const firstLine = detail.split('\n')[0].trim();
+        yield {
+          type: 'notice',
+          level: 'info',
+          label: 'Hook zablokował',
+          content: `${name}${firstLine ? ` — ${asInlineCode(firstLine)}` : ''}`,
+        };
+        break;
+      }
       yield {
         type: 'notice',
         level: 'warning',
