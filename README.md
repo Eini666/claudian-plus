@@ -228,6 +228,10 @@ Register-ScheduledTask -TaskName 'Claude Code accounts' -Action $action -Trigger
 
 Claudian Plus has its own version numbers since `1.0.0`. Earlier releases were numbered `2.2.6-plus.N`.
 
+**1.3.1** (2026-12-08):
+- A hook that blocks on purpose (exit code 2, e.g. a Stop hook sending feedback to the model) now shows
+  as an informational notice instead of the failed-hook warning. Real failures keep the warning.
+
 **1.3.0** (2026-12-06):
 - Background work pill next to the account switcher: how many tasks run in the background and how many
   wake-ups are scheduled. Click it for cards with time, tokens, tool count, a one-line progress note and

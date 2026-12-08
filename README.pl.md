@@ -221,6 +221,10 @@ Register-ScheduledTask -TaskName 'Konta Claude Code' -Action $action -Trigger $t
 
 Od `1.0.0` Claudian Plus ma własne numery wersji. Wcześniejsze wydania miały numery `2.2.6-plus.N`.
 
+**1.3.1** (2026-12-08):
+- Hook, który blokuje celowo (kod wyjścia 2, np. hook Stop odsyłający uwagę modelowi), pokazuje się jako
+  informacja „Hook zablokował”, a nie ostrzeżenie „Hook padł”. Prawdziwe awarie zostają ostrzeżeniem.
+
 **1.3.0** (2026-12-06):
 - Pigułka zadań w tle obok przełącznika konta: ile zadań pracuje w tle i ile wybudzeń jest zaplanowanych.
   Po kliknięciu karty z czasem, tokenami, liczbą narzędzi, jednolinijkowym postępem i podagentami;
