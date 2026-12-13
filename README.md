@@ -228,6 +228,11 @@ Register-ScheduledTask -TaskName 'Claude Code accounts' -Action $action -Trigger
 
 Claudian Plus has its own version numbers since `1.0.0`. Earlier releases were numbered `2.2.6-plus.N`.
 
+**1.3.2** (2026-12-13):
+- The CLI line "stop hook problem · ctrl+o to see" no longer shows as a warning. Claude Code sends it also
+  when a hook blocks on purpose with JSON `decision: block` (exit code 0), and Ctrl+O does not exist in
+  Obsidian. It now shows as the informational "Hook zablokował" notice, like a block with exit code 2.
+
 **1.3.1** (2026-12-08):
 - A hook that blocks on purpose (exit code 2, e.g. a Stop hook sending feedback to the model) now shows
   as an informational notice instead of the failed-hook warning. Real failures keep the warning.

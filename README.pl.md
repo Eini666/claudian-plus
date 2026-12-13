@@ -221,6 +221,11 @@ Register-ScheduledTask -TaskName 'Konta Claude Code' -Action $action -Trigger $t
 
 Od `1.0.0` Claudian Plus ma własne numery wersji. Wcześniejsze wydania miały numery `2.2.6-plus.N`.
 
+**1.3.2** (2026-12-13):
+- Linia CLI „stop hook problem · ctrl+o to see” nie straszy już ostrzeżeniem. Claude Code wysyła ją także
+  przy celowej blokadzie hooka JSON-em `decision: block` (kod wyjścia 0), a Ctrl+O w Obsidianie nie działa.
+  Teraz to informacja „Hook zablokował”, tak jak blokada kodem 2.
+
 **1.3.1** (2026-12-08):
 - Hook, który blokuje celowo (kod wyjścia 2, np. hook Stop odsyłający uwagę modelowi), pokazuje się jako
   informacja „Hook zablokował”, a nie ostrzeżenie „Hook padł”. Prawdziwe awarie zostają ostrzeżeniem.
