@@ -517,6 +517,20 @@ function* transformCliSystemLine(message: Record<string, unknown>): Generator<Tr
       // Kolejka powiadomien REPL; niskie priorytety to podpowiedzi, ktore zasmiecilyby czat.
       const text = str(message.text).trim();
       if (!text || (message.priority !== 'high' && message.priority !== 'immediate')) break;
+      // „stop hook problem · ctrl+o to see” CLI wysyla takze przy ZAMIERZONEJ blokadzie
+      // (JSON decision:block z kodem 0 — powod trafia do hookErrors, choc zaden hook nie padl).
+      // Ctrl+O w Claudianie nie istnieje, a „problem” straszy — pokazujemy to jak blokade kodem 2.
+      const hookProblem = /^(\S+) hook (?:problem|error)s?\b.*ctrl\+o/i.exec(text);
+      if (hookProblem) {
+        const event = hookProblem[1].charAt(0).toUpperCase() + hookProblem[1].slice(1);
+        yield {
+          type: 'notice',
+          level: 'info',
+          label: 'Hook zablokował',
+          content: event === 'Stop' ? 'Stop — model poprawia odpowiedź' : event,
+        };
+        break;
+      }
       yield { type: 'notice', level: 'info', label: 'Powiadomienie', content: text };
       break;
     }

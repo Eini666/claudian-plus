@@ -96,6 +96,16 @@ describe('transformSDKMessage', () => {
         expect(run({ subtype: 'notification', key: 'k', text: 'Tip', priority: 'low' })).toEqual([]);
       });
 
+      it('zamierzona blokade hooka pokazuje jako „Hook zablokował”, nie „stop hook problem”', () => {
+        expect(run({ subtype: 'notification', key: 'k', text: 'stop hook problem · ctrl+o to see', priority: 'high' }))
+          .toEqual([{ type: 'notice', level: 'info', label: 'Hook zablokował', content: 'Stop — model poprawia odpowiedź' }]);
+        expect(run({ subtype: 'notification', key: 'k', text: 'PreToolUse hook error · ctrl+o to see', priority: 'high' }))
+          .toEqual([{ type: 'notice', level: 'info', label: 'Hook zablokował', content: 'PreToolUse' }]);
+        // Zwykle pilne powiadomienie bez zmian
+        expect(run({ subtype: 'notification', key: 'k', text: 'Hook problem z siecią', priority: 'high' }))
+          .toEqual([{ type: 'notice', level: 'info', label: 'Powiadomienie', content: 'Hook problem z siecią' }]);
+      });
+
       it('zglasza odmowe modelu z przelaczeniem i bez', () => {
         expect(run({
           subtype: 'model_refusal_fallback', trigger: 'refusal', direction: 'retry',
