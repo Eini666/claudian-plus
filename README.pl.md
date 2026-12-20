@@ -221,6 +221,18 @@ Register-ScheduledTask -TaskName 'Konta Claude Code' -Action $action -Trigger $t
 
 Od `1.0.0` Claudian Plus ma własne numery wersji. Wcześniejsze wydania miały numery `2.2.6-plus.N`.
 
+**1.4.0** (2026-12-20):
+- Tytuły sesji znowu działają: tytuł AI po 1., 3. i 15. turze w formie „Temat - czynność”; domyślny model
+  tytułów to `claude-haiku-5-5` (Haiku 4.5 wycofany). Naprawiony wyścig z zapisem końca tury, przez który
+  żaden tytuł nie powstawał. Ręczna zmiana nazwy blokuje automat, ↻ go zdejmuje; „Regenerate title”
+  w menu każdej sesji. Błąd generowania zostaje w metadanych sesji.
+- Lista sesji w grupach czasowych (Dziś / Wczoraj / Ten tydzień / Wcześniej), pod tytułem godzina i projekt,
+  kolory stanów: pracuje, czeka, padła.
+- Przypięte sesje i projekty jako pigułki; pigułka projektu filtruje listę. Projekt dostaje kolor
+  („Kolor…” w menu pigułki, 8 barw) widoczny jako kreska przy jego sesjach.
+- Pasek stanu na górze listy: tytuł bieżącej rozmowy, kontekst %, agenci w tle, zmienione pliki;
+  po rozwinięciu pasek kontekstu, agenci z czasem pracy i pliki z +/− (klik otwiera plik).
+
 **1.3.2** (2026-12-13):
 - Linia CLI „stop hook problem · ctrl+o to see” nie straszy już ostrzeżeniem. Claude Code wysyła ją także
   przy celowej blokadzie hooka JSON-em `decision: block` (kod wyjścia 0), a Ctrl+O w Obsidianie nie działa.

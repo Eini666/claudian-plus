@@ -228,6 +228,19 @@ Register-ScheduledTask -TaskName 'Claude Code accounts' -Action $action -Trigger
 
 Claudian Plus has its own version numbers since `1.0.0`. Earlier releases were numbered `2.2.6-plus.N`.
 
+**1.4.0** (2026-12-20):
+- Session titles work again: AI titles after the 1st, 3rd and 15th turn in the form "Topic - action"; the
+  default title model is `claude-haiku-5-5` (Haiku 4.5 is gone). Fixed a race with the end-of-turn save that
+  stopped every title. Renaming a session by hand locks it, ↻ unlocks it; "Regenerate title" in every
+  session's menu. A failed generation is kept in the session metadata.
+- Session list grouped by time (Today / Yesterday / This week / Earlier), with time and project under the
+  title and colours for working / waiting / failed sessions.
+- Pinned sessions and projects as pills; a project pill filters the list. Projects get a colour
+  ("Kolor…" in the pill menu, 8 colours) shown as a stripe next to their sessions.
+- Status strip at the top of the list: current conversation title with context %, background agents and
+  changed files; expand for the context bar, agents with run time and files with +/- (click opens the file).
+- New panel labels (time groups, colour menu) are in Polish.
+
 **1.3.2** (2026-12-13):
 - The CLI line "stop hook problem · ctrl+o to see" no longer shows as a warning. Claude Code sends it also
   when a hook blocks on purpose with JSON `decision: block` (exit code 0), and Ctrl+O does not exist in
