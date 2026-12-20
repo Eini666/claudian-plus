@@ -1284,6 +1284,11 @@ describe('ClaudianView tab controls', () => {
     expect(viewContainerEl.children[0].children).toContain(view.inputFooterEl);
     expect(view).not.toHaveProperty('collabSurfaceEl');
     expect(view).not.toHaveProperty('collabSurfaceButtonEl');
+
+    // Pasek stanu i panel Pulsa mają własne zegary — bez sprzątania tykają po końcu testów.
+    view.statusStrip?.destroy();
+    view.ariPulsPane?.destroy();
+    view.ariTasksPane?.destroy();
   });
 
   it('shows and renders the persistent session column when the view becomes wide', () => {
@@ -2192,6 +2197,34 @@ describe('ClaudianView tab controls', () => {
 });
 
 describe('ClaudianView runtime tab initialization', () => {
+  // onOpenImpl buduje pasek stanu i panele z własnymi zegarami — sprzątamy je po każdym teście,
+  // inaczej tykają po końcu testów na atrapie menedżera kart.
+  // registerInterval w atrapie Obsidiana nie czyści zegarów (np. liczniki zakładek co 2 s).
+  const openedViews: any[] = [];
+  const intervals: number[] = [];
+  let setIntervalSpy: jest.SpyInstance | undefined;
+  beforeEach(() => {
+    const realSetInterval = window.setInterval.bind(window);
+    setIntervalSpy = jest.spyOn(window, 'setInterval').mockImplementation(((
+      handler: TimerHandler,
+      timeout?: number,
+      ...args: unknown[]
+    ) => {
+      const id = realSetInterval(handler, timeout, ...args);
+      intervals.push(id);
+      return id;
+    }) as typeof window.setInterval);
+  });
+  afterEach(() => {
+    for (const id of intervals.splice(0)) window.clearInterval(id);
+    setIntervalSpy?.mockRestore();
+    for (const view of openedViews.splice(0)) {
+      view.statusStrip?.destroy();
+      view.ariPulsPane?.destroy();
+      view.ariTasksPane?.destroy();
+    }
+  });
+
   it('waits for Obsidian state delivery before creating a fresh runtime tab', async () => {
     let tabManagerCallbacks: any;
     const createTab = jest.fn().mockResolvedValue({});
@@ -2256,6 +2289,7 @@ describe('ClaudianView runtime tab initialization', () => {
       wireEventHandlers: jest.fn(),
     });
 
+    openedViews.push(view);
     await view.onOpenImpl();
 
     expect(createTab).not.toHaveBeenCalled();
@@ -2366,6 +2400,7 @@ describe('ClaudianView runtime tab initialization', () => {
       wireEventHandlers: jest.fn(),
     });
 
+    openedViews.push(view);
     await view.onOpenImpl();
     const restoring = view.setState({}, { history: false });
     await Promise.resolve();
@@ -2444,6 +2479,7 @@ describe('ClaudianView runtime tab initialization', () => {
       wireEventHandlers: jest.fn(),
     });
 
+    openedViews.push(view);
     const opening = view.onOpenImpl();
     await Promise.resolve();
 
@@ -2522,6 +2558,7 @@ describe('ClaudianView runtime tab initialization', () => {
       wireEventHandlers: jest.fn(),
     });
 
+    openedViews.push(view);
     const opening = view.onOpenImpl();
     await Promise.resolve();
 
