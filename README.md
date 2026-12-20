@@ -285,6 +285,13 @@ Register-ScheduledTask -TaskName 'Claude Code accounts' -Action $action -Trigger
 
 Claudian Plus has its own version numbers since `1.0.0`. Earlier releases were numbered `2.2.6-plus.N`.
 
+**1.5.0** (2026-12-20):
+- More room for the session list: New / Search / Archive are icons in one row at the top, and the
+  conversation status is a single line (title · context % · agents · files) with a thin progress line.
+- Clicking the status line opens the details (context, background agents, changed files) as an overlay,
+  so the list no longer jumps down. Click outside or press Escape to close it.
+- Pinned and Projects collapse with a click on their header; the state is remembered per vault.
+
 **1.4.0** (2026-12-20):
 - Session titles work again: AI titles after the 1st, 3rd and 15th turn in the form "Topic - action"; the
   default title model is `claude-haiku-5-5` (Haiku 4.5 is gone). Fixed a race with the end-of-turn save that

@@ -6,7 +6,7 @@ import { formatElapsed, formatTokens } from './BackgroundTasksPill';
 
 /**
  * Fork (ari): pasek stanu bieżącej rozmowy na górze prawego panelu.
- * Zwinięty: tytuł + pigułki „kontekst % · agenci · pliki”. Rozwinięty: szczegóły.
+ * Zwinięty: jeden wiersz „tytuł · % · agenci · pliki” z linią postępu. Rozwinięty: nakładka.
  * Dane czyta co sekundę z aktywnej karty (jak pigułka zadań w tle) i przebudowuje DOM
  * tylko, gdy zmieni się to, co widać.
  */
@@ -100,6 +100,10 @@ export class ConversationStatusStrip {
   refresh(): void {
     const source = this.getSource();
     if (!source) {
+      if (this.expanded) {
+        this.expanded = false;
+        this.detachOutsideListeners();
+      }
       if (this.lastKey !== 'none') {
         this.el.addClass('claudian-hidden');
         this.el.empty();
@@ -142,46 +146,38 @@ export class ConversationStatusStrip {
     el.toggleClass('is-open', this.expanded);
     const level = contextLevel(percentage);
 
+    // Zwinięty: jeden wiersz z linią postępu na dole. Rozwinięty: szczegóły jako nakładka
+    // nad listą — lista sesji nie zjeżdża.
     const head = el.createDiv({ cls: 'claudian-ari-strip-head' });
     head.setAttribute('role', 'button');
     head.setAttribute('tabindex', '0');
     head.setAttribute('aria-expanded', this.expanded ? 'true' : 'false');
     if (agents.length > 0) head.createSpan({ cls: 'claudian-ari-strip-spin' });
     head.createSpan({ cls: 'claudian-ari-strip-title', text: source.title });
-    setIcon(head.createSpan({ cls: 'claudian-ari-strip-chev' }), 'chevron-down');
-    const toggle = (): void => {
-      this.expanded = !this.expanded;
-      this.lastKey = '';
-      this.refresh();
-    };
-    head.addEventListener('click', toggle);
-    head.addEventListener('keydown', (event) => {
-      if (event.key !== 'Enter' && event.key !== ' ') return;
-      event.preventDefault();
-      toggle();
-    });
-
-    const pills = el.createDiv({ cls: 'claudian-ari-strip-pills' });
-    const ctx = pills.createSpan({ cls: `claudian-ari-pill claudian-ari-pill--ctx is-${level}` });
-    const mini = ctx.createSpan({ cls: 'claudian-ari-mini' });
-    mini.createSpan().setCssProps({ width: `${Math.min(100, percentage)}%` });
-    ctx.createSpan({ text: `${percentage}%` });
+    head.createSpan({ cls: `claudian-ari-strip-pct is-${level}`, text: `${percentage}%` });
     if (agents.length > 0) {
-      pills.createSpan({
-        cls: 'claudian-ari-pill claudian-ari-pill--agents',
-        text: agents.length === 1 ? '1 agent' : `${agents.length} agentów`,
+      head.createSpan({
+        cls: 'claudian-ari-strip-meta claudian-ari-strip-meta--agents',
+        text: agents.length === 1 ? '1 agent' : `${agents.length} ag.`,
       });
     }
     if (files.length > 0) {
-      pills.createSpan({
-        cls: 'claudian-ari-pill',
-        text: files.length === 1 ? '1 plik' : `${files.length} ${files.length < 5 ? 'pliki' : 'plików'}`,
-      });
+      head.createSpan({ cls: 'claudian-ari-strip-meta', text: `${files.length} pl.` });
     }
+    setIcon(head.createSpan({ cls: 'claudian-ari-strip-chev' }), 'chevron-down');
+    const progress = el.createSpan({ cls: `claudian-ari-strip-progress is-${level}` });
+    progress.createSpan().setCssProps({ width: `${Math.min(100, percentage)}%` });
+    head.addEventListener('click', () => this.setExpanded(!this.expanded));
+    head.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      this.setExpanded(!this.expanded);
+    });
 
     if (!this.expanded) return;
 
-    const ctxSec = el.createDiv({ cls: 'claudian-ari-strip-sec' });
+    const pop = el.createDiv({ cls: 'claudian-ari-strip-pop' });
+    const ctxSec = pop.createDiv({ cls: 'claudian-ari-strip-sec' });
     const usage = source.usage;
     ctxSec.createDiv({
       cls: 'claudian-ari-strip-line',
@@ -193,7 +189,7 @@ export class ConversationStatusStrip {
     bar.createSpan().setCssProps({ width: `${Math.min(100, percentage)}%` });
 
     if (agents.length > 0) {
-      const sec = el.createDiv({ cls: 'claudian-ari-strip-sec' });
+      const sec = pop.createDiv({ cls: 'claudian-ari-strip-sec' });
       const header = sec.createDiv({ cls: 'claudian-ari-strip-sec-head' });
       header.createSpan({ text: 'Agenci w tle' });
       header.createSpan({ text: String(agents.length) });
@@ -209,7 +205,7 @@ export class ConversationStatusStrip {
     }
 
     if (files.length > 0) {
-      const sec = el.createDiv({ cls: 'claudian-ari-strip-sec' });
+      const sec = pop.createDiv({ cls: 'claudian-ari-strip-sec' });
       const header = sec.createDiv({ cls: 'claudian-ari-strip-sec-head' });
       header.createSpan({ text: 'Pliki zmienione' });
       header.createSpan({ text: String(files.length) });
@@ -234,7 +230,39 @@ export class ConversationStatusStrip {
     }
   }
 
+  /** Nakładkę zamyka ponowny klik w pasek, klik poza nim albo Escape. */
+  private setExpanded(expanded: boolean): void {
+    if (this.expanded === expanded) return;
+    this.expanded = expanded;
+    const doc = this.el.ownerDocument;
+    if (expanded) {
+      doc.addEventListener('mousedown', this.onOutsidePointer, true);
+      doc.addEventListener('keydown', this.onEscape, true);
+    } else {
+      this.detachOutsideListeners();
+    }
+    this.lastKey = '';
+    this.refresh();
+  }
+
+  private readonly onOutsidePointer = (event: Event): void => {
+    const target = event.target as Node | null;
+    if (target && this.el.contains(target)) return;
+    this.setExpanded(false);
+  };
+
+  private readonly onEscape = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape') this.setExpanded(false);
+  };
+
+  private detachOutsideListeners(): void {
+    const doc = this.el.ownerDocument;
+    doc.removeEventListener('mousedown', this.onOutsidePointer, true);
+    doc.removeEventListener('keydown', this.onEscape, true);
+  }
+
   destroy(): void {
+    this.detachOutsideListeners();
     if (this.tickHandle !== null) {
       (this.el.ownerDocument.defaultView ?? window).clearInterval(this.tickHandle);
       this.tickHandle = null;

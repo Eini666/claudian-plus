@@ -64,6 +64,7 @@ const MIN_CHAT_PANEL_WIDTH = 320;
 const MIN_SESSION_SIDEBAR_WIDTH = 180;
 const SESSION_RESIZER_WIDTH = 5;
 const SESSION_RESIZE_KEYBOARD_STEP = 16;
+const ARI_COLLAPSED_SECTIONS_KEY = 'claudian-ari-collapsed-sections';
 
 export class ClaudianView extends ItemView {
   private plugin: FeatureHost;
@@ -97,6 +98,11 @@ export class ClaudianView extends ItemView {
   private sessionSidebarEl: HTMLElement | null = null;
   /** Fork (ari): pasek stanu bieżącej rozmowy nad listą sesji. */
   private statusStrip: ConversationStatusStrip | null = null;
+  /** Fork (ari): rząd nad paskiem stanu — etykieta Sessions i ikony New / Search / Archive. */
+  private ariNavEl: HTMLElement | null = null;
+  private ariTabActionsEl: HTMLElement | null = null;
+  /** Zwinięte sekcje listy sesji: 'pinned' | 'projects'; czytane leniwie z localStorage vaulta. */
+  private ariCollapsedSectionsCache: Set<string> | null = null;
   private sidebarSurfaceTrackEl: HTMLElement | null = null;
   private sessionSurfaceEl: HTMLElement | null = null;
   private sessionSidebarResizerEl: HTMLElement | null = null;
@@ -671,6 +677,52 @@ export class ClaudianView extends ItemView {
       () => this.getStatusStripSource(),
       path => this.openStripFile(path),
     );
+    this.ariNavEl?.remove();
+    const nav = this.sessionSurfaceEl.createDiv({ cls: 'claudian-ari-tabs' });
+    nav.createDiv({ cls: 'claudian-ari-tab is-active', text: 'Sessions' });
+    // New / Search / Archive jako ikony (wypełnia buildSessionHeaderActions).
+    this.ariTabActionsEl = nav.createDiv({ cls: 'claudian-ari-tab-actions' });
+    this.ariNavEl = nav;
+  }
+
+  /** Lista sesji przerysowuje powierzchnię — rząd z ikonami i pasek stanu wracają na górę. */
+  private attachAriSidebarChrome(surface: HTMLElement): void {
+    this.statusStrip?.attachTo(surface);
+    if (this.ariNavEl) surface.insertBefore(this.ariNavEl, surface.firstChild);
+    this.applyAriSectionCollapse(surface);
+  }
+
+  private get ariCollapsedSections(): Set<string> {
+    if (!this.ariCollapsedSectionsCache) {
+      const stored: unknown = this.plugin?.app?.loadLocalStorage?.(ARI_COLLAPSED_SECTIONS_KEY);
+      this.ariCollapsedSectionsCache = new Set(
+        Array.isArray(stored) ? stored.filter((key): key is string => typeof key === 'string') : [],
+      );
+    }
+    return this.ariCollapsedSectionsCache;
+  }
+
+  /** Fork (ari): Pinned i Projekty zwijane kliknięciem w nagłówek; stan przeżywa przerysowanie. */
+  private applyAriSectionCollapse(surface: HTMLElement): void {
+    const sections: Array<[string, string]> = [
+      ['pinned', '.claudian-history-section--pinned'],
+      ['projects', '.claudian-ari-projects'],
+    ];
+    for (const [key, selector] of sections) {
+      const section = surface.querySelector<HTMLElement>(selector);
+      const header = section?.querySelector<HTMLElement>(':scope > .claudian-history-header');
+      if (!section || !header) continue;
+      section.addClass('claudian-ari-collapsible');
+      section.toggleClass('is-collapsed', this.ariCollapsedSections.has(key));
+      header.addEventListener('click', (event) => {
+        if ((event.target as HTMLElement | null)?.closest('.claudian-session-header-actions')) return;
+        const collapsed = !this.ariCollapsedSections.has(key);
+        if (collapsed) this.ariCollapsedSections.add(key);
+        else this.ariCollapsedSections.delete(key);
+        section.toggleClass('is-collapsed', collapsed);
+        this.plugin?.app?.saveLocalStorage?.(ARI_COLLAPSED_SECTIONS_KEY, [...this.ariCollapsedSections]);
+      });
+    }
   }
 
   /**
@@ -1106,7 +1158,7 @@ export class ClaudianView extends ItemView {
       this.sessionGroupToggleButtonEl = null;
       this.renderHistorySurface(sessionSurfaceEl, abortController.signal, 'sessions');
       this.buildSessionHeaderActions(sessionSurfaceEl);
-      this.statusStrip?.attachTo(sessionSurfaceEl);
+      this.attachAriSidebarChrome(sessionSurfaceEl);
       if (shouldRestoreSearchFocus) {
         this.focusSessionSearchInput();
       }
@@ -1374,6 +1426,18 @@ export class ClaudianView extends ItemView {
       toggleArchiveView();
     });
     container.insertBefore(archiveControl, list);
+
+    // Fork (ari): New / Search / Archive jako ikony w rzędzie nad paskiem stanu — nie zjadają
+    // trzech wierszy nad listą. Otwarte pole wyszukiwania zostaje nad listą.
+    if (this.ariTabActionsEl) {
+      this.ariTabActionsEl.empty();
+      const searchControl = container.querySelector<HTMLElement>('.claudian-session-search-control');
+      for (const control of [newControl, searchControl, archiveControl]) {
+        if (!control) continue;
+        control.setAttribute('title', control.getAttribute('aria-label') ?? '');
+        this.ariTabActionsEl.appendChild(control);
+      }
+    }
 
     this.sessionGroupToggleButtonEl = null;
     const actions = header.createDiv({ cls: 'claudian-session-header-actions' });

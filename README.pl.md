@@ -280,6 +280,13 @@ Register-ScheduledTask -TaskName 'Konta Claude Code' -Action $action -Trigger $t
 
 Od `1.0.0` Claudian Plus ma własne numery wersji. Wcześniejsze wydania miały numery `2.2.6-plus.N`.
 
+**1.5.0** (2026-12-20):
+- Więcej miejsca na listę sesji: New / Search / Archive to ikony w jednym rzędzie na górze, a stan rozmowy
+  mieści się w jednym wierszu (tytuł · kontekst % · agenci · pliki) z cienką linią postępu.
+- Kliknięcie w wiersz stanu otwiera szczegóły (kontekst, agenci w tle, zmienione pliki) jako nakładkę,
+  lista nie zjeżdża w dół. Zamyka ją kliknięcie obok albo Escape.
+- Pinned i Projekty zwijają się kliknięciem w nagłówek; stan jest zapamiętany dla vaulta.
+
 **1.4.0** (2026-12-20):
 - Tytuły sesji znowu działają: tytuł AI po 1., 3. i 15. turze w formie „Temat - czynność”; domyślny model
   tytułów to `claude-haiku-5-5` (Haiku 4.5 wycofany). Naprawiony wyścig z zapisem końca tury, przez który
