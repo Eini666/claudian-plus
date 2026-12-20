@@ -43,9 +43,72 @@ która przydaje się przy codziennej pracy z Claude Code po polsku. Opis orygina
   głosówki po każdym etapie pracy.
 - **Sekcja „Dodatki” w ustawieniach** — nazwa asystenta, awatar, most Telegrama, przełącznik kont.
 
-## Instalacja (ręczna)
+## Instalacja
 
-Wtyczki nie ma w sklepie Obsidiana.
+Wtyczki nie ma w sklepie Obsidiana, ale nie trzeba niczego budować ani znać programowania.
+Całość zajmuje około 15 minut. Opis dotyczy Windows.
+
+**Będzie potrzebne:** [Obsidian](https://obsidian.md) w wersji 1.13 lub nowszej i płatne konto Claude
+(Pro, Max lub wyższe; darmowy plan nie obejmuje Claude Code).
+
+### Krok 1 — zainstaluj Claude Code
+
+Wtyczka to okno do programu Claude Code, więc on musi być na komputerze.
+
+1. Kliknij menu Start, wpisz **PowerShell** i otwórz go (zwykłe okno, nie „jako administrator”).
+2. Wklej poniższą linię (prawy przycisk myszy wkleja) i naciśnij Enter:
+   ```
+   irm https://claude.ai/install.ps1 | iex
+   ```
+3. Poczekaj na komunikat o zakończeniu instalacji. **Zamknij to okno i otwórz PowerShell od nowa.**
+4. Wpisz `claude` i naciśnij Enter. Otworzy się przeglądarka — zaloguj się na swoje konto Claude
+   i zatwierdź dostęp. Gdy w PowerShellu pojawi się pole do pisania, logowanie się udało.
+   Zamknij okno.
+
+### Krok 2 — pobierz wtyczkę
+
+1. Wejdź na stronę [Releases](https://github.com/Eini666/claudian-plus/releases/latest).
+2. W sekcji **Assets** kliknij plik `claudian-plus-<wersja>.zip` i zapisz go.
+
+### Krok 3 — wgraj wtyczkę do Obsidiana
+
+1. Otwórz Obsidian i swój vault (sejf z notatkami).
+2. Wejdź w *Ustawienia* (koło zębate w lewym dolnym rogu) → **Wtyczki społeczności**
+   (*Community plugins*). Jeśli widzisz przycisk **Włącz wtyczki społeczności**
+   (*Turn on community plugins*), kliknij go.
+3. Obok napisu **Zainstalowane wtyczki** (*Installed plugins*) kliknij ikonę folderu.
+   Otworzy się folder `plugins` w Eksploratorze Windows.
+4. Rozpakuj do niego pobrany ZIP: kliknij go prawym przyciskiem → *Wyodrębnij wszystkie*
+   i jako miejsce wskaż ten folder `plugins`. W środku ma powstać folder **`claudian-plus`**
+   z trzema plikami: `main.js`, `manifest.json`, `styles.css`.
+   Jeśli wyszedł podwójny folder (`claudian-plus\claudian-plus\…`), przenieś wewnętrzny poziom wyżej.
+5. Wróć do Obsidiana i obok **Zainstalowane wtyczki** kliknij ikonę odświeżania (strzałki w kółku).
+   Na liście pojawi się **Claudian Plus** — włącz przełącznik obok.
+
+### Krok 4 — pierwsza rozmowa
+
+Kliknij ikonę robota (*Open Claudian*) na lewym pasku albo naciśnij `Ctrl+P`, wpisz „Claudian” i wybierz *Open chat view*.
+Panel otworzy się z boku. Napisz cokolwiek — jeśli agent odpowiada, wszystko działa.
+
+Wtyczka sama znajduje Claude Code. Gdyby pisała, że go nie widzi: zamknij i otwórz Obsidiana
+(musi wystartować już po instalacji z kroku 1).
+
+### Aktualizacja do nowej wersji
+
+Pobierz nowy ZIP (krok 2) i rozpakuj go w to samo miejsce, zastępując pliki. Potem wyłącz i włącz
+wtyczkę albo uruchom Obsidiana ponownie. Rozmowy i ustawienia zostają — nie leżą w folderze wtyczki.
+
+Chcesz aktualizacji automatycznych? Zainstaluj ze sklepu wtyczkę **BRAT**, w jej ustawieniach wybierz
+*Add beta plugin* i wpisz `Eini666/claudian-plus`. BRAT sam zainstaluje i będzie aktualizował
+Claudian Plus — wtedy kroki 2 i 3 możesz pominąć.
+
+### Ważne: nie razem z Claudianem ze sklepu
+
+**Nie włączaj Claudian Plus razem z Claudianem ze sklepu w tym samym vaulcie.** Obie wtyczki rejestrują
+ten sam typ widoku i trzymają ustawienia oraz rozmowy w tym samym folderze `.claudian/` w vaulcie.
+Wyłącz jedną, zanim włączysz drugą — rozmowy i ustawienia przejdą, bo leżą poza folderem wtyczki.
+
+### Dla programistów — budowanie ze źródeł
 
 ```bash
 git clone https://github.com/Eini666/claudian-plus.git
@@ -54,12 +117,8 @@ npm install
 npm run build
 ```
 
-Skopiuj `main.js`, `manifest.json` i `styles.css` do `<vault>/.obsidian/plugins/claudian-plus/`,
-potem w Obsidianie: *Ustawienia → Wtyczki społeczności* → włącz **Claudian Plus**.
-
-**Nie włączaj jej razem z Claudianem ze sklepu w tym samym vaulcie.** Obie wtyczki rejestrują ten
-sam typ widoku i trzymają ustawienia oraz rozmowy w tym samym folderze `.claudian/` w vaulcie.
-Wyłącz jedną, zanim włączysz drugą — rozmowy i ustawienia przejdą, bo leżą poza folderem wtyczki.
+Wynik (`main.js`, `manifest.json`, `styles.css`) skopiuj do `<vault>/.obsidian/plugins/claudian-plus/`.
+Do budowania potrzebny jest Node 24.
 
 ## Telegram i głosówki
 
@@ -292,7 +351,8 @@ Przed 1.0:
 
 - Obsidian desktop (Windows, macOS, Linux), wersja 1.13.0 lub nowsza
 - [Claude Code CLI](https://docs.claude.com/en/docs/claude-code) zainstalowany i zalogowany
-- Node 24 do zbudowania wtyczki
+- Płatne konto Claude (Pro, Max lub wyższe)
+- Node 24 tylko do budowania ze źródeł (gotowa paczka go nie wymaga)
 - Głosówki: Windows x64
 - Przełącznik kont: Node.js 20.11+ w PATH, Windows (Linux nietestowany, macOS nie)
 

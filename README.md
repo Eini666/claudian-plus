@@ -43,9 +43,71 @@ a layer that helps in day-to-day work with Claude Code. Original plugin descript
   sends you voice messages after each stage of work.
 - **"Extras" section in settings** — assistant name, avatar, Telegram bridge, account switcher.
 
-## Installation (manual)
+## Installation
 
-The plugin is not in the Obsidian community store.
+The plugin is not in the Obsidian community store, but you don't need to build anything or know how
+to code. It takes about 15 minutes. The steps below are for Windows.
+
+**You need:** [Obsidian](https://obsidian.md) 1.13 or newer and a paid Claude account (Pro, Max or
+higher; the free plan does not include Claude Code).
+
+### Step 1 — install Claude Code
+
+The plugin is a window into the Claude Code program, so it has to be on your computer.
+
+1. Open the Start menu, type **PowerShell** and open it (a normal window, not "as administrator").
+2. Paste the line below (right-click pastes) and press Enter:
+   ```
+   irm https://claude.ai/install.ps1 | iex
+   ```
+3. Wait until it says the installation is finished. **Close the window and open PowerShell again.**
+4. Type `claude` and press Enter. A browser opens — sign in to your Claude account and approve access.
+   When PowerShell shows a text box to type in, you are signed in. Close the window.
+
+### Step 2 — download the plugin
+
+1. Go to the [Releases](https://github.com/Eini666/claudian-plus/releases/latest) page.
+2. Under **Assets**, click `claudian-plus-<version>.zip` and save it.
+
+### Step 3 — put the plugin into Obsidian
+
+1. Open Obsidian and your vault.
+2. Go to *Settings* (gear icon, bottom left) → **Community plugins**. If you see
+   **Turn on community plugins**, click it.
+3. Next to **Installed plugins**, click the folder icon. Windows Explorer opens the `plugins` folder.
+4. Extract the downloaded ZIP into it: right-click the ZIP → *Extract All* and choose that `plugins`
+   folder. Inside, there must be a **`claudian-plus`** folder with three files: `main.js`,
+   `manifest.json`, `styles.css`. If you end up with a double folder (`claudian-plus\claudian-plus\…`),
+   move the inner one up a level.
+5. Back in Obsidian, click the refresh icon next to **Installed plugins**. **Claudian Plus** shows up
+   in the list — turn on its switch.
+
+### Step 4 — first conversation
+
+Click the robot icon (*Open Claudian*) in the left ribbon, or press `Ctrl+P`, type "Claudian" and pick *Open chat view*. The panel
+opens on the side. Type anything — if the agent replies, everything works.
+
+The plugin finds Claude Code by itself. If it says it can't: close and reopen Obsidian (it has to
+start after the installation from step 1).
+
+### Updating
+
+Download the new ZIP (step 2) and extract it to the same place, replacing the files. Then turn the
+plugin off and on, or restart Obsidian. Conversations and settings stay — they are not in the plugin
+folder.
+
+Want automatic updates? Install **BRAT** from the community store, choose *Add beta plugin* in its
+settings and enter `Eini666/claudian-plus`. BRAT installs and updates Claudian Plus for you — then
+you can skip steps 2 and 3.
+
+### Important: not together with Claudian from the store
+
+**Do not enable Claudian Plus together with Claudian from the store in the same vault.** Both plugins
+register the same view type and keep settings and conversations in the same `.claudian/` folder in
+the vault. Disable one before enabling the other — conversations and settings carry over, because
+they live outside the plugin folder.
+
+### For developers — building from source
 
 ```bash
 git clone https://github.com/Eini666/claudian-plus.git
@@ -54,13 +116,8 @@ npm install
 npm run build
 ```
 
-Copy `main.js`, `manifest.json` and `styles.css` to `<vault>/.obsidian/plugins/claudian-plus/`,
-then in Obsidian: *Settings → Community plugins* → enable **Claudian Plus**.
-
-**Do not enable it together with Claudian from the store in the same vault.** Both plugins register
-the same view type and keep settings and conversations in the same `.claudian/` folder in the vault.
-Disable one before enabling the other — conversations and settings carry over, because they live
-outside the plugin folder.
+Copy the output (`main.js`, `manifest.json`, `styles.css`) to `<vault>/.obsidian/plugins/claudian-plus/`.
+Building needs Node 24.
 
 ## Telegram and voice messages
 
@@ -302,7 +359,8 @@ Before 1.0:
 
 - Obsidian desktop (Windows, macOS, Linux), version 1.13.0 or newer
 - [Claude Code CLI](https://docs.claude.com/en/docs/claude-code) installed and logged in
-- Node 24 to build the plugin
+- A paid Claude account (Pro, Max or higher)
+- Node 24 only to build from source (the ready-made package doesn't need it)
 - Voice messages: Windows x64
 - Account switcher: Node.js 20.11+ on PATH, Windows (Linux untested, macOS no)
 
