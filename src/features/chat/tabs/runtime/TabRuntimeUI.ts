@@ -316,6 +316,7 @@ function buildInputToolbar(
       });
     },
     getSettings: () => getTabSettingsSnapshot(shell, plugin),
+    onVoiceCallToggle: () => runtimeRef.requirePublished().controllers.inputController.toggleVoiceCall(),
     getBackgroundWork: () => shell.executionCoordinator.backgroundWork,
     onStopBackgroundTask: (taskId) => shell.executionCoordinator.stopBackgroundTask(taskId),
     getEnvironmentVariables: () => plugin.getActiveEnvironmentVariables(),
@@ -608,6 +609,7 @@ export function buildTabRuntimeUI(
     ...instructionComponents,
     contextUsageMeter: toolbar.contextUsageMeter,
     imagePickerButton: toolbar.imagePickerButton,
+    voiceCallButton: toolbar.voiceCallButton,
     planLimitsMeter: toolbar.planLimitsMeter,
     cacheWarmthPill: toolbar.cacheWarmthPill,
     navigationSidebar,

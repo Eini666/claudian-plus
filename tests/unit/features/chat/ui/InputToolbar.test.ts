@@ -743,6 +743,29 @@ describe('createInputToolbar', () => {
     expect(modeIndex).toBe(parentEl.children.length - 1);
   });
 
+  it('sluchawka dzwoni po kliknieciu, a w trakcie rozmowy pokazuje zakonczenie', () => {
+    const platforma = Object.getOwnPropertyDescriptor(process, 'platform')!;
+    Object.defineProperty(process, 'platform', { value: 'win32' });
+    try {
+      const onVoiceCallToggle = jest.fn().mockResolvedValue(undefined);
+      const callbacks = createMockCallbacks({ onVoiceCallToggle });
+      callbacks.getCapabilities.mockReturnValue({ ...callbacks.getCapabilities(), providerId: 'claude' });
+      const parentEl = createMockEl();
+      const toolbar = createInputToolbar(parentEl, callbacks);
+      const przycisk = parentEl.children.find((c: any) => c.hasClass('claudian-voice-call'));
+
+      przycisk.click();
+      expect(onVoiceCallToggle).toHaveBeenCalledTimes(1);
+      expect(przycisk.hasClass('is-active')).toBe(false);
+
+      toolbar.voiceCallButton!.setActive(true);
+      expect(przycisk.hasClass('is-active')).toBe(true);
+      expect(przycisk.getAttribute('aria-label')).toBe('Zakończ rozmowę głosową');
+    } finally {
+      Object.defineProperty(process, 'platform', platforma);
+    }
+  });
+
   it('most Telegrama wylaczony: brak przelacznika poza domem', () => {
     const parentEl = createMockEl();
     const toolbar = createInputToolbar(parentEl, createMockCallbacks());

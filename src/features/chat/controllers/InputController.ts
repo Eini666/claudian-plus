@@ -35,6 +35,7 @@ import { formatDurationMmSs } from '../../../utils/date';
 import type { EditorSelectionContext } from '../../../utils/editor';
 import { appendMarkdownSnippet } from '../../../utils/markdown';
 import { expandPastedText } from '../../../utils/pastedText';
+import { getVaultPath } from '../../../utils/path';
 import type { FeatureHost } from '../../FeatureHost';
 import { COMPLETION_FLAVOR_WORDS } from '../constants';
 import {
@@ -53,6 +54,7 @@ import type { MessageRenderer } from '../rendering/MessageRenderer';
 import { setToolIcon, updateToolCallResult } from '../rendering/ToolCallRenderer';
 import type { SubagentManager } from '../services/SubagentManager';
 import { extractErrorMessage, notifyTurn } from '../services/TurnNotifier';
+import { isVoiceCallHidden, VoiceCall } from '../services/VoiceCall';
 import type { ChatState } from '../state/ChatState';
 import type { ChatTurnRequest, QueuedMessage, TabReviewOutcome } from '../state/types';
 import type { FileContextManager } from '../ui/FileContext';
@@ -71,6 +73,8 @@ import {
 } from './StreamController';
 import type { ActiveTurnOwner } from './TurnCoordinator';
 import { TurnCoordinator } from './TurnCoordinator';
+
+const HANG_UP_CONFIRM_MS = 10_000;
 
 const APPROVAL_OPTION_MAP: Record<string, ApprovalDecision> = {
   'Deny': 'deny',
@@ -147,6 +151,8 @@ export interface InputControllerDeps {
   toggleFastMode?: () => Promise<boolean>;
   /** `/btw`: pokazuje pytanie poboczne i odpowiedz nad polem wpisywania (null chowa). */
   showSideAnswer?: (view: SideAnswerView | null) => void;
+  /** Rozmowa głosowa ruszyła albo się skończyła — przycisk słuchawki zmienia wygląd. */
+  onVoiceCallChange?: (active: boolean) => void;
   restorePrePlanPermissionModeIfNeeded?: () => void | Promise<void>;
   /** Captures a review reporter when a terminal provider turn becomes visible. */
   captureReviewableSettlement?: (outcome: TabReviewOutcome) => () => void;
@@ -199,6 +205,9 @@ export class InputController {
   private inputContainerHideDepth = 0;
   private readonly pendingSteersByConversation = new Map<string, PendingSteerState>();
   private sideQuestionToken = 0;
+  private voiceCall: { conversationId: string; call: VoiceCall } | null = null;
+  private voiceCallStarting = false;
+  private voiceHangUpWarnedAt = 0;
   private activeStreamingAssistantMessage: ChatMessage | null = null;
   private pendingProviderUserMessages: PendingProviderUserMessage[] = [];
   private sawInitialProviderUserMessage = false;
@@ -352,6 +361,13 @@ export class InputController {
         inputEl.value = '';
       }
       await this.executeBuiltInCommand(builtInCmd.command, builtInCmd.args);
+      return;
+    }
+
+    // Dwa procesy piszące do jednej sesji rozgałęziłyby jej historię; tekst zostaje w polu.
+    if (this.voiceCall && this.voiceCall.conversationId === state.currentConversationId) {
+      new Notice('Trwa rozmowa głosowa. Zakończ ją przyciskiem słuchawki, potem wyślij wiadomość.');
+      this.reportDeferredReviewableSettlement();
       return;
     }
 
@@ -2340,6 +2356,10 @@ export class InputController {
         await this.askSideQuestion(args);
         break;
       }
+      case 'voice': {
+        await this.handleVoiceCommand(args);
+        break;
+      }
       case 'instruction': {
         const manager = this.deps.getInstructionModeManager();
         if (!manager?.enter()) {
@@ -2355,6 +2375,140 @@ export class InputController {
         new Notice(`Unknown command: ${unknownAction}`);
         break;
       }
+    }
+  }
+
+  /** Przycisk słuchawki: dzwoni, a w trakcie rozmowy ją kończy. */
+  async toggleVoiceCall(): Promise<void> {
+    await this.handleVoiceCommand(this.voiceCall ? 'hangup' : 'call');
+  }
+
+  private setVoiceCall(voiceCall: { conversationId: string; call: VoiceCall } | null): void {
+    this.voiceCall = voiceCall;
+    this.voiceHangUpWarnedAt = 0;
+    this.deps.onVoiceCallChange?.(voiceCall !== null);
+  }
+
+  private hangUpVoiceCall(call: VoiceCall): void {
+    if (call.isWorking && Date.now() - this.voiceHangUpWarnedAt > HANG_UP_CONFIRM_MS) {
+      this.voiceHangUpWarnedAt = Date.now();
+      new Notice('Praca zlecona głosem jeszcze trwa. Zakończ ponownie, żeby ją przerwać.', HANG_UP_CONFIRM_MS);
+      return;
+    }
+    call.hangUp();
+  }
+
+  /** `/voice [call|hangup]`: rozmowa głosowa CLI na bieżącej sesji (patrz `VoiceCall`). */
+  private async handleVoiceCommand(args: string): Promise<void> {
+    if (this.voiceCallStarting) return;
+    this.voiceCallStarting = true;
+    try {
+      await this.runVoiceCommand(args);
+    } finally {
+      this.voiceCallStarting = false;
+    }
+  }
+
+  private async runVoiceCommand(args: string): Promise<void> {
+    const { plugin, state, renderer, conversationController } = this.deps;
+    const action = args.trim().toLowerCase() || 'call';
+    if (action === 'hangup') {
+      if (this.voiceCall) this.hangUpVoiceCall(this.voiceCall.call);
+      else new Notice('Nie trwa żadna rozmowa.');
+      return;
+    }
+    if (action !== 'call') {
+      new Notice('Użycie: /voice call albo /voice hangup');
+      return;
+    }
+    if (process.platform !== 'win32') {
+      new Notice('Rozmowa głosowa działa na razie tylko w Windows.');
+      return;
+    }
+    if (this.voiceCall) {
+      new Notice('Rozmowa już trwa. Zakończ ją przyciskiem słuchawki.');
+      return;
+    }
+    if (state.isStreaming) {
+      new Notice('Poczekaj na koniec odpowiedzi i zadzwoń ponownie.');
+      return;
+    }
+
+    const conversationId = state.currentConversationId;
+    const conversation = conversationId ? plugin.getConversationSync(conversationId) : null;
+    const vaultPath = getVaultPath(plugin.app);
+    const history = ProviderRegistry.getConversationHistoryService('claude');
+    try {
+      // Żywy proces trzyma starą historię w pamięci; po rozmowie sesja musi wstać od nowa z pliku.
+      await this.getExecutionCoordinator()?.cool();
+    } catch {
+      new Notice('Ta sesja ma jeszcze pracę w tle. Zadzwoń, gdy się skończy.');
+      return;
+    }
+    const sessionId = history.resolveSessionIdForConversation(conversation);
+    const sessionFile = sessionId && vaultPath
+      ? history.getSessionFilePath?.(sessionId, vaultPath)
+      : null;
+    if (!conversationId || !conversation || !vaultPath || !sessionId || !sessionFile
+      || conversation.resumeAtMessageId || conversation.providerState?.forkSource) {
+      new Notice('Najpierw wyślij w tej rozmowie wiadomość, potem zadzwoń.');
+      return;
+    }
+    const cliPath = await plugin.providerHost.getResolvedProviderCliPath('claude');
+    if (!cliPath) {
+      new Notice('Nie znaleziono programu Claude.');
+      return;
+    }
+    if (!cliPath.toLowerCase().endsWith('.exe')) {
+      new Notice('Rozmowa głosowa wymaga natywnej instalacji programu Claude.');
+      return;
+    }
+
+    const settings = ProviderSettingsCoordinator.getProviderSettingsSnapshot(plugin.settings, 'claude');
+    const permissionMode = typeof settings.permissionMode === 'string' ? settings.permissionMode : undefined;
+    const call = new VoiceCall({
+      cliPath,
+      sessionId,
+      sessionFile,
+      cwd: vaultPath,
+      permissionMode,
+      model: this.getAuxiliaryModel() ?? undefined,
+    }, {
+      onMessage: ({ id, role, text, timestamp }) => {
+        if (state.currentConversationId !== conversationId) return;
+        const message: ChatMessage = {
+          id,
+          role,
+          content: text,
+          timestamp,
+          ...(role === 'assistant' ? { contentBlocks: [{ type: 'text', content: text }] } : {}),
+        };
+        this.deps.getWelcomeEl()?.addClass('claudian-hidden');
+        state.addMessage(message);
+        const messageEl = renderer.addMessage(message);
+        const contentEl = messageEl.querySelector<HTMLElement>('.claudian-message-content');
+        if (role === 'assistant' && contentEl) {
+          void renderer.renderContent(contentEl.createDiv({ cls: 'claudian-text-block' }), text);
+        }
+        renderer.scrollToBottom();
+      },
+      onEnd: (reason) => {
+        this.setVoiceCall(null);
+        new Notice(reason && !/^(Call ended\.|Ended the call)/.test(reason) ? reason : 'Rozmowa zakończona.', 8000);
+        // Podgrzanie sesji w trakcie rozmowy wczytałoby historię sprzed jej końca.
+        void this.getExecutionCoordinator()?.cool().catch(() => undefined);
+        if (state.currentConversationId === conversationId) void conversationController.save(true);
+      },
+    });
+    new Notice(isVoiceCallHidden(permissionMode)
+      ? 'Łączę rozmowę głosową…'
+      : 'Łączę rozmowę głosową. Na pytania o zgodę odpowiadaj w oknie terminala.', 8000);
+    this.setVoiceCall({ conversationId, call });
+    try {
+      await call.start();
+    } catch (error) {
+      this.setVoiceCall(null);
+      new Notice(`Nie udało się zadzwonić: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 

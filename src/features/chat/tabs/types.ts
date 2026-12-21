@@ -31,6 +31,7 @@ import type {
   ModeSelector,
   PlanLimitsMeter,
   ServiceTierToggle,
+  VoiceCallButton,
 } from '../ui/InputToolbar';
 import type { InstructionModeManager } from '../ui/InstructionModeManager';
 import type { ModelThinkingPanel } from '../ui/ModelThinkingPanel';
@@ -137,6 +138,7 @@ export interface TabUIComponents {
   readonly bangBashModeManager: BangBashModeManager | null;
   readonly contextUsageMeter: ContextUsageMeter;
   readonly imagePickerButton: ImagePickerButton;
+  readonly voiceCallButton: VoiceCallButton | null;
   readonly planLimitsMeter: PlanLimitsMeter;
   readonly cacheWarmthPill: CacheWarmthPill;
   readonly statusPanel: StatusPanel;

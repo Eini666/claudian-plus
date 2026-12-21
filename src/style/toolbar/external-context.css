@@ -177,6 +177,41 @@
 }
 
 /* Zalaczanie obrazow z dysku — ta sama waga wizualna co ikona folderu obok. */
+.claudian-voice-call {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.claudian-voice-call:hover,
+.claudian-voice-call:focus-visible {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.claudian-voice-call.is-active {
+  background: var(--color-red);
+  color: var(--text-on-accent);
+}
+
+.claudian-voice-call-icon {
+  display: inline-flex;
+}
+
+.claudian-voice-call-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
 .claudian-image-picker {
   display: flex;
   align-items: center;

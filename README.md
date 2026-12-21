@@ -41,6 +41,8 @@ a layer that helps in day-to-day work with Claude Code. Original plugin descript
   desktop window and a Windows taskbar signal while Obsidian is in the background.
 - **Telegram and voice messages** — message (or talk to) the agent from your phone; when you are away, it
   sends you voice messages after each stage of work.
+- **Voice calls** — the phone button next to the message box (or `/voice call`) starts a Claude Code voice
+  call on the current session; the talk shows up in the chat. Windows only.
 - **"Extras" section in settings** — assistant name, avatar, Telegram bridge, account switcher.
 
 ## Installation
@@ -285,6 +287,15 @@ Register-ScheduledTask -TaskName 'Claude Code accounts' -Action $action -Trigger
 
 Claudian Plus has its own version numbers since `1.0.0`. Earlier releases were numbered `2.2.6-plus.N`.
 
+**1.6.0** (2026-12-21):
+- Voice calls with Claude: the phone button starts and ends a call on the current session (also `/voice call`
+  and `/voice hangup`). Both sides of the call show in the chat live and after reopening the session.
+- Claude Code itself runs the call in a separate terminal. In YOLO mode the terminal is hidden; in other modes
+  it is visible, because that is where you answer permission prompts. Closing Obsidian ends a hidden call.
+- Needs Windows, an up-to-date Claude Code (`claude update`), a Claude account login and a microphone. The
+  Claude Code feature is in beta. Audio is processed by Anthropic, not by the plugin; voices are built in.
+- Labels and notices of this feature are in Polish.
+
 **1.5.0** (2026-12-20):
 - More room for the session list: New / Search / Archive are icons in one row at the top, and the
   conversation status is a single line (title · context % · agents · files) with a thin progress line.
@@ -369,6 +380,7 @@ Before 1.0:
 - A paid Claude account (Pro, Max or higher)
 - Node 24 only to build from source (the ready-made package doesn't need it)
 - Voice messages: Windows x64
+- Voice calls: Windows, an up-to-date Claude Code logged in with a Claude account, a microphone
 - Account switcher: Node.js 20.11+ on PATH, Windows (Linux untested, macOS no)
 
 Claudian Plus additions are tested on Windows only; voice features require Windows x64.

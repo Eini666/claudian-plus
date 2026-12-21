@@ -6,6 +6,7 @@ import type {
   ImageAttachment,
   ToolCallInfo,
 } from '../../../core/types';
+import { parseVoiceCallTalk } from '../../../core/voice/VoiceCallTalk';
 import { extractUserDisplayContent } from '../../../utils/context';
 import { extractDiffData } from '../../../utils/diff';
 import {
@@ -172,6 +173,17 @@ export function parseSDKMessageToChat(
         content: '',
         timestamp,
         contentBlocks: [{ type: 'context_compacted' }],
+      };
+    }
+    const talk = parseVoiceCallTalk(sdkMsg);
+    if (talk) {
+      const timestamp = sdkMsg.timestamp ? new Date(sdkMsg.timestamp).getTime() : Date.now();
+      return {
+        id: sdkMsg.uuid || `voice-${timestamp}`,
+        role: talk.role,
+        content: talk.text,
+        timestamp,
+        ...(talk.role === 'assistant' ? { contentBlocks: [{ type: 'text', content: talk.text }] } : {}),
       };
     }
     return null;

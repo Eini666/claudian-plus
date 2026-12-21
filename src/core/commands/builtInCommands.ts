@@ -15,7 +15,8 @@ export type BuiltInCommandAction =
   | 'fork'
   | 'fast'
   | 'instruction'
-  | 'btw';
+  | 'btw'
+  | 'voice';
 type BuiltInCommandCapability =
   | 'supportsNativeHistory'
   | 'supportsFork'
@@ -88,6 +89,14 @@ export const BUILT_IN_COMMANDS: BuiltInCommand[] = [
     hasArgs: true,
     argumentHint: '[pytanie]',
     requiredCapability: 'supportsSideQuestion',
+  },
+  {
+    name: 'voice',
+    description: 'Rozmowa głosowa z Claude w tej sesji (call / hangup)',
+    action: 'voice',
+    hasArgs: true,
+    argumentHint: '[call|hangup]',
+    supportedProviderIds: ['claude'],
   },
   {
     name: 'instruction',

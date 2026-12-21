@@ -109,6 +109,30 @@ export interface ToolbarCallbacks {
   /** Zadania w tle i wybudzenia sesji karty — pigułka obok przełącznika konta. */
   getBackgroundWork?: () => BackgroundWorkSnapshot | null;
   onStopBackgroundTask?: (taskId: string) => Promise<void>;
+  /** Zaczyna albo kończy rozmowę głosową; brak = przycisku słuchawki nie ma. */
+  onVoiceCallToggle?: () => Promise<void>;
+}
+
+/** Słuchawka: „Zadzwoń”, a w trakcie rozmowy czerwone „Zakończ”. */
+export class VoiceCallButton {
+  private readonly buttonEl: HTMLElement;
+
+  constructor(parentEl: HTMLElement, onToggle: () => Promise<void>) {
+    this.buttonEl = parentEl.createEl('button', { cls: 'claudian-voice-call', attr: { type: 'button' } });
+    this.buttonEl.addEventListener('click', (event) => {
+      event.stopPropagation();
+      runToolbarAction(onToggle, 'Nie udało się przełączyć rozmowy głosowej');
+    });
+    this.setActive(false);
+  }
+
+  setActive(active: boolean): void {
+    this.buttonEl.empty();
+    this.buttonEl.toggleClass('is-active', active);
+    this.buttonEl.setAttribute('aria-label', active ? 'Zakończ rozmowę głosową' : 'Zacznij rozmowę głosową');
+    setIcon(this.buttonEl.createSpan({ cls: 'claudian-voice-call-icon' }), active ? 'phone-off' : 'phone');
+    if (active) this.buttonEl.createSpan({ text: 'Zakończ' });
+  }
 }
 
 /**
@@ -1437,6 +1461,7 @@ export function createInputToolbar(
   layoutController: InputToolbarLayoutController;
   externalContextSelector: ExternalContextSelector;
   imagePickerButton: ImagePickerButton;
+  voiceCallButton: VoiceCallButton | null;
   permissionToggle: PermissionToggle;
   permissionModeMenu: PermissionModeMenu;
   serviceTierToggle: ServiceTierToggle;
@@ -1473,6 +1498,12 @@ export function createInputToolbar(
     : null;
   const externalContextSelector = new ExternalContextSelector(parentEl, callbacks);
   const imagePickerButton = new ImagePickerButton(parentEl, callbacks);
+  // Rozmowę startuje okno terminala Windows, a komenda należy do Claude Code.
+  const voiceCallButton = callbacks.onVoiceCallToggle
+    && process.platform === 'win32'
+    && callbacks.getCapabilities().providerId === 'claude'
+    ? new VoiceCallButton(parentEl, callbacks.onVoiceCallToggle)
+    : null;
   const permissionToggle = new PermissionToggle(parentEl, callbacks);
   // Obie kontrolki trybu stoja w pasku; kazda chowa sie, gdy provider karty jej nie obsluguje.
   const permissionModeMenu = new PermissionModeMenu(parentEl, callbacks);
@@ -1499,6 +1530,7 @@ export function createInputToolbar(
     layoutController,
     externalContextSelector,
     imagePickerButton,
+    voiceCallButton,
     permissionToggle,
     permissionModeMenu,
     awayToggle,

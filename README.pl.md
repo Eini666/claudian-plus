@@ -41,6 +41,8 @@ która przydaje się przy codziennej pracy z Claude Code po polsku. Opis orygina
   okienko na pulpicie i sygnał na pasku zadań Windows, gdy Obsidian jest w tle.
 - **Telegram i głosówki** — piszesz (albo mówisz) do agenta z telefonu, a poza domem dostajesz od niego
   głosówki po każdym etapie pracy.
+- **Rozmowa głosowa** — przycisk słuchawki przy polu wiadomości (albo `/voice call`) łączy rozmowę
+  głosową Claude Code na bieżącej sesji; przebieg pojawia się na czacie. Tylko Windows.
 - **Sekcja „Dodatki” w ustawieniach** — nazwa asystenta, awatar, most Telegrama, przełącznik kont.
 
 ## Instalacja
@@ -280,6 +282,15 @@ Register-ScheduledTask -TaskName 'Konta Claude Code' -Action $action -Trigger $t
 
 Od `1.0.0` Claudian Plus ma własne numery wersji. Wcześniejsze wydania miały numery `2.2.6-plus.N`.
 
+**1.6.0** (2026-12-21):
+- Rozmowa głosowa z Claude: przycisk słuchawki zaczyna i kończy rozmowę na bieżącej sesji (też `/voice call`
+  i `/voice hangup`). Obie strony rozmowy widać na czacie na żywo i po ponownym otwarciu sesji.
+- Rozmowę prowadzi sam Claude Code w osobnym terminalu. W trybie YOLO terminal jest ukryty, w pozostałych
+  widoczny, bo tam odpowiada się na pytania o zgodę. Zamknięcie Obsidiana kończy ukrytą rozmowę.
+- Wymaga Windows, aktualnego Claude Code (`claude update`), logowania kontem Claude i mikrofonu. Funkcja
+  Claude Code jest w fazie beta. Dźwięk przetwarza Anthropic, nie wtyczka; głosy są wbudowane w usługę.
+- Rozmowa może zacząć się po angielsku: powiedz „mów po polsku” albo ustaw język mówiony na claude.ai.
+
 **1.5.0** (2026-12-20):
 - Więcej miejsca na listę sesji: New / Search / Archive to ikony w jednym rzędzie na górze, a stan rozmowy
   mieści się w jednym wierszu (tytuł · kontekst % · agenci · pliki) z cienką linią postępu.
@@ -361,6 +372,7 @@ Przed 1.0:
 - Płatne konto Claude (Pro, Max lub wyższe)
 - Node 24 tylko do budowania ze źródeł (gotowa paczka go nie wymaga)
 - Głosówki: Windows x64
+- Rozmowa głosowa: Windows, aktualny Claude Code zalogowany kontem Claude, mikrofon
 - Przełącznik kont: Node.js 20.11+ w PATH, Windows (Linux nietestowany, macOS nie)
 
 Dodatki Claudian Plus są testowane tylko na Windows; funkcje głosowe wymagają Windows x64.

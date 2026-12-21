@@ -382,6 +382,7 @@ export function buildTabRuntimeControllers(
         )
       : undefined,
     toggleFastMode: () => toggleTabServiceTier(runtimeRef.requirePublished(), plugin),
+    onVoiceCallChange: active => runtimeRef.current()?.ui.voiceCallButton?.setActive(active),
     showSideAnswer: view => runtimeRef.current()?.ui.statusPanel.updateSideAnswer(view),
     restorePrePlanPermissionModeIfNeeded: () => (
       restorePrePlanMode(runtimeRef.requirePublished(), plugin)
