@@ -71,6 +71,7 @@ import {
   renderToolCall,
   updateToolCallResult,
 } from '../rendering/ToolCallRenderer';
+import { pinTranscript } from '../rendering/transcriptFollow';
 import {
   createWriteEditBlock,
   finalizeWriteEditBlock,
@@ -1950,10 +1951,7 @@ export class StreamController {
   private applyScrollToBottom(): void {
     const { state, plugin } = this.deps;
     if (!(plugin.settings.enableAutoScroll ?? true)) return;
-    if (!state.autoScrollEnabled) return;
-
-    const messagesEl = this.deps.getMessagesEl();
-    messagesEl.scrollTop = messagesEl.scrollHeight;
+    pinTranscript(this.deps.getMessagesEl(), state);
   }
 
   private cancelPendingScroll(): void {

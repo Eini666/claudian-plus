@@ -1,4 +1,7 @@
 
+import type { ChildProcess } from 'node:child_process';
+import { EventEmitter } from 'node:events';
+
 import { Notice, TFile, TFolder } from 'obsidian';
 
 import { SharedStorageService } from '@/app/storage/SharedStorageService';
@@ -6,6 +9,7 @@ import { ConversationPersistenceStore } from '@/core/bootstrap/ConversationPersi
 import type { SessionMetadataReadResult } from '@/core/bootstrap/SessionStorage';
 import { SessionStorage } from '@/core/bootstrap/SessionStorage';
 import { getDeviceSessionsPath } from '@/core/bootstrap/storagePaths';
+import { endWithApp } from '@/core/process/appLifetimeProcesses';
 import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
 import { ProviderSettingsCoordinator } from '@/core/providers/ProviderSettingsCoordinator';
 import { ProviderWorkspaceRegistry } from '@/core/providers/ProviderWorkspaceRegistry';
@@ -1187,6 +1191,45 @@ describe('ClaudianPlugin', () => {
   });
 
   describe('onunload', () => {
+    // upstream 75f103ad (#2340)
+    it('ends launched processes when Obsidian hides its window or quits, not on a navigation it cancels', async () => {
+      const launched = () => {
+        const child = Object.assign(new EventEmitter(), { exitCode: null, signalCode: null, pid: 1, kill: jest.fn() });
+        endWithApp(child as unknown as ChildProcess);
+        return child;
+      };
+      const quitHandlers = new Map<object, () => void>();
+      Object.assign(mockApp.workspace, {
+        on: jest.fn((name: string, handler: () => void) => {
+          const ref = { name };
+          if (name === 'quit') quitHandlers.set(ref, handler);
+          return ref;
+        }),
+        offref: jest.fn((ref: object) => quitHandlers.delete(ref)),
+      });
+      const quit = () => [...quitHandlers.values()].forEach(handler => handler());
+      await plugin.onload();
+
+      const hidden = launched();
+      // Obsidian fires `beforeunload` for an external link it then opens elsewhere, keeping the window.
+      window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+      expect(hidden.kill).not.toHaveBeenCalled();
+      window.dispatchEvent(new Event('pagehide'));
+      expect(hidden.kill).toHaveBeenCalledWith('SIGTERM');
+
+      // A quit whose save task never settles never hides the page.
+      const quitting = launched();
+      quit();
+      expect(quitting.kill).toHaveBeenCalledWith('SIGTERM');
+
+      plugin.onunload();
+      const afterUnload = launched();
+      window.dispatchEvent(new Event('pagehide'));
+      quit();
+      expect(afterUnload.kill).not.toHaveBeenCalled();
+      afterUnload.emit('exit');
+    });
+
     it('should complete without error', async () => {
       await plugin.onload();
 

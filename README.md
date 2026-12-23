@@ -287,6 +287,17 @@ Register-ScheduledTask -TaskName 'Claude Code accounts' -Action $action -Trigger
 
 Claudian Plus has its own version numbers since `1.0.0`. Earlier releases were numbered `2.2.6-plus.N`.
 
+**1.6.1** (2026-12-23):
+- Scrolling during a reply: the view follows the text until your prompt reaches the top, then stays put so you
+  can read. The down arrow on the right follows the reply to the end.
+- Unsent text, images and long pastes stay with their conversation and return when you open it again, also
+  after closing the tab (until Obsidian is closed).
+- Closing or reloading Obsidian ends Claude Code processes, including those with background tasks.
+- A background agent no longer stays "running" after you interrupt a turn.
+- An image in a reply no longer stalls the chat, and a link with an alias no longer breaks a table.
+- Auto-archive skips conversations that belong to a project.
+- Clicking a link during a voice call should no longer end the call.
+
 **1.6.0** (2026-12-21):
 - Voice calls with Claude: the phone button starts and ends a call on the current session (also `/voice call`
   and `/voice hangup`). Both sides of the call show in the chat live and after reopening the session.

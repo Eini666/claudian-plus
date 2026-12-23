@@ -81,7 +81,7 @@ describe('replaceImageEmbedsWithHtml', () => {
       );
 
       expect(result).toBe(
-        'Visible <span class="claudian-embedded-image"><img src="app://local/visible.png" alt="visible" loading="lazy"></span> and `literal ![[literal.png]]`'
+        'Visible <span class="claudian-embedded-image"><img src="app://local/visible.png" alt="visible"></span> and `literal ![[literal.png]]`'
       );
     });
   });
@@ -412,11 +412,12 @@ describe('replaceImageEmbedsWithHtml', () => {
       expect(result).toContain('<img');
     });
 
-    it('includes lazy loading attribute', () => {
+    it('does not mark embeds lazy (a deferred image would stall the reply render)', () => {
       const app = createMockApp(new Map([['test.png', 'app://local/test.png']]));
       const result = replaceImageEmbedsWithHtml('![[test.png]]', app);
 
-      expect(result).toContain('loading="lazy"');
+      expect(result).toContain('<img');
+      expect(result).not.toContain('loading="lazy"');
     });
   });
 

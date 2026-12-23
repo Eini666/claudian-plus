@@ -1,4 +1,4 @@
-import { extractLinkTarget } from '@/utils/fileLink';
+import { escapeWikilinkPipesForTables, extractLinkTarget } from '@/utils/fileLink';
 
 // Extract the pattern from the module for testing
 // This matches the pattern in src/utils/fileLink.ts
@@ -229,5 +229,31 @@ describe('wikilink pattern matching', () => {
     it('drops display text while preserving anchors', () => {
       expect(extractLinkTarget('[[note#section|Alias]]')).toBe('note#section');
     });
+  });
+});
+
+// upstream 376e76bf (#2329)
+describe('escapeWikilinkPipesForTables', () => {
+  const table = (row: string) => `| Note | Desc |\n| --- | :-: |\n${row}\n`;
+
+  it.each([
+    ['body cell', table('| [[Ref/Dot.md|Dot]] | x |'), table('| [[Ref/Dot.md\\|Dot]] | x |')],
+    ['header cell', '| [[a|A]] | B |\n|---|---|\n| 1 | 2 |', '| [[a\\|A]] | B |\n|---|---|\n| 1 | 2 |'],
+    ['several links and a subpath', table('| [[a#h|A]], [[b|B]] | x |'), table('| [[a#h\\|A]], [[b\\|B]] | x |')],
+    ['non-image embed', table('| ![[note|alias]] | x |'), table('| ![[note\\|alias]] | x |')],
+    ['already escaped pipe', table('| [[a\\|A]] | x |'), table('| [[a\\|A]] | x |')],
+    ['blockquoted table', '> | [[a|A]] | B |\n> | - | - |', '> | [[a\\|A]] | B |\n> | - | - |'],
+    ['prose beside a table, alias pipe only', `${table('| x | y |')}\n[[a|b|c]] [[d\\|e|f]]`, `${table('| x | y |')}\n[[a\\|b|c]] [[d\\|e|f]]`],
+  ])('escapes wikilink pipes in a message with a table: %s', (_name, markdown, expected) => {
+    expect(escapeWikilinkPipesForTables(markdown)).toBe(expected);
+  });
+
+  it.each([
+    ['inline code', table('| `[[a|A]]` | x |')],
+    ['fenced code', `${table('| x | y |')}\n\`\`\`\n[[a|A]]\n\`\`\`\n`],
+    ['math', `${table('| x | y |')}\n$[[a|A]]$\n`],
+    ['no table', 'See [[a|A]] and a | pipe.\n\n---\n'],
+  ])('leaves %s unchanged', (_name, markdown) => {
+    expect(escapeWikilinkPipesForTables(markdown)).toBe(markdown);
   });
 });

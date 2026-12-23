@@ -52,6 +52,7 @@ import { InlineExitPlanMode } from '../rendering/InlineExitPlanMode';
 import { InlinePlanApproval,type PlanApprovalDecision } from '../rendering/InlinePlanApproval';
 import type { MessageRenderer } from '../rendering/MessageRenderer';
 import { setToolIcon, updateToolCallResult } from '../rendering/ToolCallRenderer';
+import { pinTranscript } from '../rendering/transcriptFollow';
 import type { SubagentManager } from '../services/SubagentManager';
 import { extractErrorMessage, notifyTurn } from '../services/TurnNotifier';
 import { isVoiceCallHidden, VoiceCall } from '../services/VoiceCall';
@@ -1599,7 +1600,9 @@ export class InputController {
         ...(chunk.itemId ? { userMessageId: chunk.itemId } : {}),
       };
       this.deps.state.addMessage(userMessage);
-      this.deps.renderer.addMessage(userMessage);
+      if (expected) this.deps.renderer.addMessage(userMessage);
+      // Wpis, ktorego uzytkownik nie wyslal (np. powiadomienie), nie przejmuje widoku.
+      else this.deps.renderer.addMessage(userMessage, { reveal: false });
     }
     if (pendingSteer?.correlationState === 'settled') {
       this.releasePendingSteer(pendingSteer);
@@ -1859,10 +1862,7 @@ export class InputController {
 
     window.requestAnimationFrame(() => {
       if (!(this.deps.plugin.settings.enableAutoScroll ?? true)) return;
-      if (!this.deps.state.autoScrollEnabled) return;
-
-      const messagesEl = this.deps.getMessagesEl();
-      messagesEl.scrollTop = messagesEl.scrollHeight;
+      pinTranscript(this.deps.getMessagesEl(), this.deps.state);
     });
   }
 

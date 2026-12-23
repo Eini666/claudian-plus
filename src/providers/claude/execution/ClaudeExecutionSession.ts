@@ -38,6 +38,8 @@ import type { ClaudeWorkspaceServices } from '../app/ClaudeWorkspaceServices';
 import { fromClaudeSDKPermissionMode, isClaudePermissionMode } from '../permissionModes';
 import { executeClaudeRewind } from '../runtime/ClaudeRewindService';
 import { buildClaudeSDKUserMessage } from '../runtime/ClaudeUserMessageFactory';
+import type { ClaudeAsyncSubagentCompletionEvent } from '../sdk/types';
+import { transformTaskNotification } from '../stream/transformClaudeMessage';
 import { getClaudeState } from '../types/providerState';
 import { BackgroundTaskTracker } from './BackgroundTaskTracker';
 import { ClaudeExecutionEventNormalizer } from './ClaudeExecutionEventNormalizer';
@@ -542,6 +544,9 @@ ClaudeExecutionStrategySink {
     queryToken: number,
   ): Promise<void> {
     if (this.disposed) return;
+    if (this.suppressedEphemeralQueryTokens.has(queryToken) || this.suppressedPersistentQueryTokens.has(queryToken)) {
+      this.observeCancelledTurnTasks(message);
+    }
     if (this.suppressedEphemeralQueryTokens.has(queryToken)) {
       if (message.type === 'result') {
         this.suppressedEphemeralQueryTokens.delete(queryToken);
@@ -652,20 +657,7 @@ ClaudeExecutionStrategySink {
         continue;
       }
       if (normalized.type === 'async_subagent_completion') {
-        const event = normalized.event;
-        this.emitSession({
-          type: 'async_subagent_completed',
-          originatingTurnId: event.toolUseId
-            ?? active?.turnId
-            ?? this.backgroundTurn?.turnId
-            ?? event.taskId,
-          subagentId: event.taskId,
-          status: event.status,
-          result: event.result,
-          providerSessionId: event.providerSessionId,
-          snapshotRevision: this.revision,
-          providerPayload: event,
-        });
+        this.emitTaskCompletion(normalized.event, active?.turnId);
         continue;
       }
       if (normalized.type === 'prompt_suggestion') {
@@ -873,10 +865,61 @@ ClaudeExecutionStrategySink {
     this.backgroundTasks.clear();
   }
 
+  /**
+   * upstream a7049dd1 (#2360): przerwanie (Esc/Stop) zabija zadania w tle i CLI melduje to jeszcze
+   * w przerwanej turze (`task_updated killed`, `task_notification`, pusta `background_tasks_changed`).
+   * Reszta wyjscia tej tury zostaje odcieta, ale stan zadan nalezy do procesu, nie do tury —
+   * inaczej pigulka i karta agenta wisza na „dziala”, a pusta lista nie zwalnia procesu.
+   * Wpisu w rozmowie nie robimy: CLI odtworzy kolejkowane `<task-notification>` w nastepnej turze.
+   */
+  private observeCancelledTurnTasks(message: SDKMessage): void {
+    this.backgroundTasks.apply(message, Date.now());
+    if (message.type !== 'system') return;
+    if (message.subtype === 'background_tasks_changed') {
+      this.liveBackgroundTaskIds = new Set(message.tasks.map(task => task.task_id));
+      return;
+    }
+    if (message.subtype === 'task_notification') {
+      const event = transformTaskNotification(message);
+      if (event) this.emitTaskCompletion(event);
+    }
+  }
+
+  private emitTaskCompletion(event: ClaudeAsyncSubagentCompletionEvent, activeTurnId?: string): void {
+    this.emitSession({
+      type: 'async_subagent_completed',
+      originatingTurnId: event.toolUseId
+        ?? activeTurnId
+        ?? this.activeRun?.turnId
+        ?? this.backgroundTurn?.turnId
+        ?? event.taskId,
+      subagentId: event.taskId,
+      status: event.status,
+      result: event.result,
+      // Pusty identyfikator = niech czat wezmie biezacy z migawki sesji.
+      providerSessionId: event.providerSessionId || undefined,
+      snapshotRevision: this.revision,
+      providerPayload: event,
+    });
+  }
+
   handleNativeQueryClosed(query: Query): void {
     if (this.nativeQuery !== query) return;
     this.nativeQuery = null;
     this.authoritativeContextWindow = null;
+    // upstream a7049dd1 (#2360): agenci w tle koncza sie z procesem, a CLI nic wiecej o nich nie powie —
+    // bez tego ich karty w rozmowie zostaja na „dziala” do przeladowania.
+    if (!this.disposed) {
+      for (const taskId of this.backgroundTasks.runningBackgroundAgentIds()) {
+        this.emitTaskCompletion({
+          type: 'async_subagent_completion',
+          providerSessionId: this.providerSessionId ?? '',
+          taskId,
+          status: 'error',
+          result: 'Przerwane: proces Claude Code zakończył się, zanim agent skończył.',
+        });
+      }
+    }
     this.liveBackgroundTaskIds.clear();
     this.backgroundTasks.clear();
   }

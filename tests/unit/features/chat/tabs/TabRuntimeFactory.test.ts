@@ -434,6 +434,53 @@ describe('Tab provider execution ownership', () => {
     expect(onWorkChanged).toHaveBeenCalledWith(tab);
   });
 
+  // upstream 77122c98 (#2414)
+  it('holds a sent prompt at the top until the arrow or the next prompt', async () => {
+    const tab = await createTestTab({ plugin: createPlugin(), containerEl: createMockEl() as any });
+    const { messagesEl } = tab.dom;
+    messagesEl.scrollTo = jest.fn();
+    messagesEl.clientTop = 0;
+    messagesEl.clientHeight = 500;
+    messagesEl.scrollHeight = 1_300;
+    const user = (id: string) => ({ id, role: 'user' as const, content: 'Pytanie', timestamp: 1 });
+    const reply = (id: string) => ({ id, role: 'assistant' as const, content: '', timestamp: 1 });
+
+    // Pytanie lezy 1000 px od poczatku tresci juz w chwili dodania.
+    const createDiv = messagesEl.createDiv.bind(messagesEl);
+    messagesEl.createDiv = ((options: any) => Object.assign(createDiv(options), {
+      getBoundingClientRect: () => ({ top: 1_000 - messagesEl.scrollTop, bottom: 1_040 - messagesEl.scrollTop }),
+    })) as any;
+    tab.renderer.addMessage(user('u1'));
+    messagesEl.createDiv = createDiv;
+    expect(tab.state.autoScrollEnabled).toBe(true);
+
+    messagesEl.scrollTop = 0;
+    messagesEl.scrollHeight = 1_900;
+    tab.renderer.addMessage(reply('a1'));
+    expect(messagesEl.scrollTop).toBe(1_000);
+    expect(tab.state.followHeld).toBe(true);
+
+    // Dojscie kolkiem do konca nie wznawia podazania.
+    messagesEl.scrollTop = 1_400;
+    messagesEl.dispatchEvent({ type: 'wheel', deltaY: 100 });
+    messagesEl.dispatchEvent('scroll');
+    messagesEl.scrollHeight = 2_500;
+    tab.renderer.addMessage(reply('a2'));
+    expect(messagesEl.scrollTop).toBe(1_400);
+
+    // Powiadomienie w srodku tury nie przejmuje widoku.
+    tab.renderer.addMessage(user('n1'), { reveal: false });
+    expect(messagesEl.scrollTop).toBe(1_400);
+
+    tab.dom.messagesWrapperEl.querySelector('.claudian-nav-btn-bottom')?.click();
+    tab.renderer.addMessage(reply('a3'));
+    expect(messagesEl.scrollTop).toBe(2_500);
+
+    tab.renderer.addMessage(user('u2'));
+    expect(tab.state.followPrompt).not.toBeNull();
+    expect(tab.state.followHeld).toBe(false);
+  });
+
   it('lets later navigation override bottom auto-scroll intent', async () => {
     const plugin = createPlugin();
     plugin.settings.keyboardNavigation = {

@@ -2156,6 +2156,87 @@ describe('ClaudeExecutionBackend', () => {
     }));
   });
 
+  // upstream a7049dd1 (#2360)
+  it('settles background agents an interrupt kills, while the cancelled turn output stays fenced', async () => {
+    const query = createScriptedPersistentQuery([[
+      { type: 'system', subtype: 'init', session_id: 'session-1' },
+      {
+        type: 'system', subtype: 'task_started', session_id: 'session-1', task_id: 'agent-1',
+        task_type: 'local_agent', description: 'Research', tool_use_id: 'spawn-1', is_backgrounded: true,
+      },
+      {
+        type: 'system', subtype: 'background_tasks_changed', session_id: 'session-1',
+        tasks: [{ task_id: 'agent-1', task_type: 'local_agent', description: 'Research' }],
+      },
+      deferredMessage(),
+      { type: 'system', subtype: 'task_updated', session_id: 'session-1', task_id: 'agent-1', patch: { status: 'killed' } },
+      {
+        type: 'system', subtype: 'task_notification', session_id: 'session-1', task_id: 'agent-1',
+        tool_use_id: 'spawn-1', status: 'stopped', summary: 'Stopped',
+      },
+      { type: 'system', subtype: 'background_tasks_changed', session_id: 'session-1', tasks: [] },
+      { type: 'assistant', message: { content: [{ type: 'text', text: 'Late output' }] } },
+      { type: 'result', subtype: 'success' },
+    ]]);
+    jest.spyOn(
+      await import('@/providers/claude/loadClaudeAgentSdk'),
+      'loadClaudeAgentQuery',
+    ).mockResolvedValueOnce((() => query) as never);
+    const { services } = createServices();
+    const session = new ClaudeExecutionBackend(createHost(), services)
+      .createSession(createConfig());
+    const sessionEvents: ProviderSessionEvent[] = [];
+    session.onEvent((event) => sessionEvents.push(event));
+    try {
+      const run = session.execute(createRequest());
+      const eventsPromise = collectEvents(run.events);
+      await waitFor(() => session.blocksIdleRelease());
+      run.cancel();
+      releaseDeferredMessage();
+      const events = await eventsPromise;
+      await query.finished;
+
+      expect(events.at(-1)?.type).toBe('cancelled');
+      expect(events.some((event) => event.type === 'text_delta')).toBe(false);
+      expect(sessionEvents).toContainEqual(expect.objectContaining({
+        type: 'async_subagent_completed',
+        originatingTurnId: 'spawn-1',
+        subagentId: 'agent-1',
+        status: 'error',
+      }));
+      expect(session.blocksIdleRelease()).toBe(false);
+      expect(session.getBackgroundWork().tasks.find(task => task.id === 'agent-1')?.status).toBe('stopped');
+    } finally {
+      await session.dispose();
+    }
+  });
+
+  it('settles background agents still running when the Claude Code process ends', async () => {
+    const session = new ClaudeExecutionBackend(createHost(), createServices().services)
+      .createSession(createConfig());
+    const sessionEvents: ProviderSessionEvent[] = [];
+    session.onEvent((event) => sessionEvents.push(event));
+    const query = {} as sdkModule.Query;
+    try {
+      session.handleNativeQueryOpened(query);
+      await session.handleNativeMessage({
+        type: 'system', subtype: 'task_started', session_id: 'session-1', task_id: 'agent-2',
+        task_type: 'local_agent', description: 'Long job', is_backgrounded: true,
+      } as unknown as sdkModule.SDKMessage, 1);
+      await session.handleNativeMessage({
+        type: 'system', subtype: 'task_started', session_id: 'session-1', task_id: 'shell-1',
+        task_type: 'local_bash', description: 'Build', is_backgrounded: true,
+      } as unknown as sdkModule.SDKMessage, 1);
+
+      session.handleNativeQueryClosed(query);
+
+      const completions = sessionEvents.filter(event => event.type === 'async_subagent_completed');
+      expect(completions).toEqual([expect.objectContaining({ subagentId: 'agent-2', status: 'error' })]);
+    } finally {
+      await session.dispose();
+    }
+  });
+
   it('cancels one active run, fences late output, and rejects execution after disposal', async () => {
     const query = createScriptedPersistentQuery([[
       { type: 'system', subtype: 'init', session_id: 'session-1' },

@@ -43,6 +43,17 @@ if (!('window' in globalThis)) {
   });
 }
 
+// The node environment's stand-in window has no event methods; the plugin listens on it
+// from `onload` (upstream #2340: `pagehide`). Back them with a real EventTarget.
+if (typeof (testWindow as { addEventListener?: unknown }).addEventListener !== 'function') {
+  const windowEvents = new EventTarget();
+  Object.assign(testWindow, {
+    addEventListener: windowEvents.addEventListener.bind(windowEvents),
+    removeEventListener: windowEvents.removeEventListener.bind(windowEvents),
+    dispatchEvent: windowEvents.dispatchEvent.bind(windowEvents),
+  });
+}
+
 if (!testWindow.localStorage) {
   const values = new Map<string, string>();
   Object.defineProperty(testWindow, 'localStorage', {

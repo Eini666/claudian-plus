@@ -133,8 +133,9 @@ export function buildTabRuntimeInputBindings(
 
   ui.navigationSidebar.setOnScrollIntent((intent) => {
     navigationScrollIntent = intent;
-    const enabled = intent === 'bottom' && isAutoScrollAllowed();
-    state.autoScrollEnabled = enabled;
+    // Strzalka w dol to swiadoma prosba o najnowsza tresc: od teraz jedziemy do konca bez limitu.
+    if (intent === 'bottom') state.resetFollow(isAutoScrollAllowed());
+    else state.autoScrollEnabled = false;
   });
   options.registerCleanup('tab scroll navigation binding', () => {
     ui.navigationSidebar.setOnScrollIntent(null);
@@ -144,6 +145,8 @@ export function buildTabRuntimeInputBindings(
   const nativePageScrollKeys = new Set(['pagedown', 'pageup']);
   const nativeArrowScrollKeys = new Set(['arrowdown', 'arrowup']);
   const userScrollIntentHandler = (event: Event) => {
+    // Widok stoi na pytaniu: czytanie w dol, nawet do konca, nie wznawia podazania.
+    if (state.followHeld) return;
     if (event.type === 'wheel') {
       const wheelEvent = event as WheelEvent;
       if (wheelEvent.deltaY > 0 && isMessagesAtBottom()) {
@@ -239,7 +242,7 @@ export function buildTabRuntimeInputBindings(
       return;
     }
 
-    if (navigationScrollIntent === 'bottom') return;
+    if (state.followHeld || navigationScrollIntent === 'bottom') return;
 
     // Zdarzenie `scroll` NIE wylacza podazania. Wywoluje je tez sama przegladarka,
     // gdy rosnie tresc odpowiedzi — podsluch 11.09 zlapal wylaczenie 646 px od dolu

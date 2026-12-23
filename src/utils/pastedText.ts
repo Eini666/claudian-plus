@@ -40,6 +40,25 @@ export function registerPastedText(owner: object, text: string): string {
   return `[Wklejony tekst #${id} · ${linesLabel(countLines(text))}]`;
 }
 
+/** Tresci wklejek, do ktorych odwoluje sie tekst — zeby mogl przejsc do innego pola. */
+export function capturePastedTexts(owner: object, text: string): Map<string, string> {
+  const store = stores.get(owner);
+  const captured = new Map<string, string>();
+  for (const [placeholder, id] of text.matchAll(PLACEHOLDER)) {
+    const content = store?.texts.get(Number(id));
+    if (content !== undefined) captured.set(placeholder, content);
+  }
+  return captured;
+}
+
+/** Rejestruje wklejki w nowym polu i podmienia znaczniki na jego numeracje. */
+export function reattachPastedTexts(owner: object, text: string, captured: ReadonlyMap<string, string>): string {
+  return text.replace(PLACEHOLDER, placeholder => {
+    const content = captured.get(placeholder);
+    return content === undefined ? placeholder : registerPastedText(owner, content);
+  });
+}
+
 /** Podmienia znaczniki na zapamietana tresc; nieznany znacznik zostaje doslownie. */
 export function expandPastedText(owner: object | null | undefined, text: string): string {
   const store = owner ? stores.get(owner) : undefined;

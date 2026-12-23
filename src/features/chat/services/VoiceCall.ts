@@ -207,7 +207,8 @@ export class VoiceCall {
     this.startedAt = Date.now();
     this.timer = window.setInterval(() => this.poll(), POLL_MS);
     // Przeładowanie okna zostawia proces Obsidiana przy życiu, więc strażnik go nie zauważy.
-    if (isVoiceCallHidden(this.options.permissionMode)) window.addEventListener('beforeunload', this.onUnload);
+    // Nie `beforeunload`: ono odpala też przy kliknięciu linku zewnętrznego i rozłączałoby rozmowę.
+    if (isVoiceCallHidden(this.options.permissionMode)) window.addEventListener('pagehide', this.onUnload);
   }
 
   /** Claude wykonuje coś zleconego głosem; rozłączenie przerwałoby tę pracę. */
@@ -258,7 +259,7 @@ export class VoiceCall {
     this.ended = true;
     if (this.timer !== null) window.clearInterval(this.timer);
     this.timer = null;
-    window.removeEventListener('beforeunload', this.onUnload);
+    window.removeEventListener('pagehide', this.onUnload);
     this.closeTerminal();
     this.callbacks.onEnd(reason);
   }

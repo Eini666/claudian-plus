@@ -22,6 +22,20 @@
     opacity: 1;
 }
 
+/* Ponizej przybylo tresci: strzalka w dol jasnieje, reszta paska zostaje przygaszona. */
+.claudian-nav-sidebar.visible.has-new-content {
+    opacity: 1;
+}
+
+.claudian-nav-sidebar.has-new-content:not(:hover) .claudian-nav-btn:not(.claudian-nav-btn-bottom) {
+    opacity: 0.15;
+}
+
+.claudian-nav-sidebar.has-new-content .claudian-nav-btn-bottom {
+    color: var(--text-normal);
+    border-color: var(--interactive-accent);
+}
+
 .claudian-nav-btn {
     width: 32px;
     height: 32px;

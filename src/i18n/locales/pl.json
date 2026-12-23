@@ -497,7 +497,7 @@
     },
     "enableAutoScroll": {
       "name": "Przewijaj w trakcie odpowiedzi",
-      "desc": "Automatycznie zjeżdżaj na dół, gdy Claude pisze. Wyłącz, żeby zostać na górze i czytać od początku."
+      "desc": "Przewijaj, gdy Claude pisze, aż Twoje pytanie dojdzie do górnej krawędzi — potem widok stoi i czytasz w swoim tempie. Strzałka w dół włącza podążanie do końca."
     },
     "deferMathRenderingDuringStreaming": {
       "name": "Odkładaj składanie wzorów",

@@ -171,6 +171,13 @@ export class BackgroundTaskTracker {
     this.wakeups = [];
   }
 
+  /** Agenci w tle, ktorzy wciaz „dzialaja” — bez powiadomienia, ktore zamknie ich karte. */
+  runningBackgroundAgentIds(): string[] {
+    return [...this.tasks.values()]
+      .filter(task => task.kind === 'agent' && task.backgrounded === true && !task.parentId && task.status === 'running')
+      .map(task => task.id);
+  }
+
   snapshot(now: number): BackgroundWorkSnapshot {
     const tasks: BackgroundTaskView[] = [];
     for (const task of [...this.tasks.values()]) {

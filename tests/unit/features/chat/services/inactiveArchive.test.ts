@@ -24,4 +24,11 @@ describe('isInactiveArchiveCandidate', () => {
     expect(isInactiveArchiveCandidate(conv(60, { isArchived: true }), '7d', closed, NOW)).toBe(false);
     expect(isInactiveArchiveCandidate(conv(60), '7d', id => id === 'c1', NOW)).toBe(false);
   });
+
+  it('keeps conversations of a live project, but not of a deleted one (upstream #2382)', () => {
+    const live = (projectId: string) => projectId === 'p-live';
+    expect(isInactiveArchiveCandidate(conv(60, { projectId: 'p-live' }), '7d', closed, NOW, live)).toBe(false);
+    expect(isInactiveArchiveCandidate(conv(60, { projectId: 'p-gone' }), '7d', closed, NOW, live)).toBe(true);
+    expect(isInactiveArchiveCandidate(conv(60), '7d', closed, NOW, live)).toBe(true);
+  });
 });

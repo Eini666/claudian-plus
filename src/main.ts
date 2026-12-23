@@ -7,7 +7,7 @@ import './providers';
 
 StartupProfiler.finishModuleEvaluation();
 
-import type { Editor, TAbstractFile, WorkspaceLeaf } from 'obsidian';
+import type { Editor, EventRef, TAbstractFile, WorkspaceLeaf } from 'obsidian';
 import { MarkdownView, Notice, Plugin, TFolder } from 'obsidian';
 
 import { ConversationRepository } from './app/conversations/ConversationRepository';
@@ -33,6 +33,7 @@ import {
   ProviderExecutionLifecycleRegistry,
   type ProviderExecutionTransitionScope,
 } from './core/execution';
+import { terminateAppProcesses } from './core/process/appLifetimeProcesses';
 import {
   getEnvironmentVariablesForScope as getScopedEnvironmentVariables,
   getRuntimeEnvironmentText,
@@ -168,6 +169,7 @@ export default class ClaudianPlugin extends Plugin {
   /** Panel kont uruchamiany przez wtyczke; cudzy panel na tym samym porcie zostaje nietkniety. */
   readonly accountsPanel = new AccountsPanelHost(() => this.settings);
   private applicationShutdownPromise: Promise<void> | null = null;
+  private appProcessQuitRef: EventRef | null = null;
   private tabWorkspaceMigrationCoordinator!: TabWorkspaceMigrationCoordinator;
 
   get executionPersistence(): ChatExecutionPersistence {
@@ -180,6 +182,11 @@ export default class ClaudianPlugin extends Plugin {
 
   async onload() {
     StartupProfiler.startOnload();
+    // upstream 75f103ad (#2340): Obsidian unloads no plugin on quit or reload, so launched processes end
+    // from hooks that still run. `pagehide` runs at both, unlike `beforeunload`, which also fires for a link
+    // navigation Obsidian cancels; workspace `quit` covers a quit whose save never settles.
+    window.addEventListener('pagehide', terminateAppProcesses);
+    this.appProcessQuitRef = this.app.workspace.on('quit', () => terminateAppProcesses());
     try {
       await StartupProfiler.runAsync(
         'settings-load',
@@ -354,6 +361,9 @@ export default class ClaudianPlugin extends Plugin {
 
   onunload(): void {
     this.isUnloading = true;
+    window.removeEventListener('pagehide', terminateAppProcesses);
+    if (this.appProcessQuitRef) this.app.workspace.offref(this.appProcessQuitRef);
+    this.appProcessQuitRef = null;
     // Plywajace okno zyje poza drzewem Obsidiana — bez tego zostaje na wierzchu.
     disposeAriWidget();
     disposeTurnNotifier();
@@ -1487,14 +1497,15 @@ export default class ClaudianPlugin extends Plugin {
     if (this.isUnloading || !this.hasLoadedAllSessionMetadata) return;
     const now = Date.now();
     const isOpen = (id: string): boolean => this.findConversationAcrossViews(id) !== null;
+    const isLiveProject = (projectId: string): boolean => this.projectStore.get(projectId) !== null;
     const candidateIds = this.getConversationList()
-      .filter(c => isInactiveArchiveCandidate(c, this.settings.sessionAutoArchiveAfter, isOpen, now))
+      .filter(c => isInactiveArchiveCandidate(c, this.settings.sessionAutoArchiveAfter, isOpen, now, isLiveProject))
       .map(c => c.id);
     let archived = 0;
     for (const id of candidateIds) {
       // Ponowne sprawdzenie tuz przed zapisem: rozmowa mogla zostac otwarta albo przypieta.
       const current = this.getConversationList().find(c => c.id === id);
-      if (!current || !isInactiveArchiveCandidate(current, this.settings.sessionAutoArchiveAfter, isOpen, now)) {
+      if (!current || !isInactiveArchiveCandidate(current, this.settings.sessionAutoArchiveAfter, isOpen, now, isLiveProject)) {
         continue;
       }
       await this.conversationRepository.setArchived(id, true);

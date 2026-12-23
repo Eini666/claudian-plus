@@ -1,5 +1,6 @@
 import type { PlanRateLimits, UsageInfo } from '../../../core/types';
 import type { TurnStamp } from '../../../utils/CacheWarmth';
+import type { TranscriptFollowState } from '../rendering/transcriptFollow';
 import type {
   ChatMessage,
   ChatStateCallbacks,
@@ -65,6 +66,9 @@ export class ChatState {
   private flavorTimerIntervalWindow: Window | null = null;
   /** Project for the draft's first send; only the project row's + sets it (R9). */
   draftProjectId: string | null = null;
+  /** Limit podazania i samoczynne zatrzymanie — patrz rendering/transcriptFollow.ts. */
+  followPrompt: TranscriptFollowState['followPrompt'] = null;
+  followHeld = false;
 
   constructor(callbacks: ChatStateCallbacks = {}) {
     this.state = createInitialState();
@@ -443,6 +447,13 @@ export class ChatState {
     return this.state.autoScrollEnabled;
   }
 
+  /** Zaczyna podazanie od nowa: bez pytania, ktore je ogranicza, i bez zatrzymania. */
+  resetFollow(enabled: boolean): void {
+    this.followPrompt = null;
+    this.followHeld = false;
+    this.autoScrollEnabled = enabled;
+  }
+
   set autoScrollEnabled(value: boolean) {
     const changed = this.state.autoScrollEnabled !== value;
     this.state.autoScrollEnabled = value;
@@ -557,7 +568,7 @@ export class ChatState {
     this.usage = null;
     this.currentTodos = null;
     this.clearAttention();
-    this.autoScrollEnabled = true;
+    this.resetFollow(true);
   }
 
   getPersistedMessages(): ChatMessage[] {

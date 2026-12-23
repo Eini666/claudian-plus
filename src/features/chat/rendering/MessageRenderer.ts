@@ -24,7 +24,7 @@ import { t } from '../../../i18n/i18n';
 import { enhanceRenderedCodeFence } from '../../../shared/components/CopyableCodeFence';
 import { extractUserDisplayContent } from '../../../utils/context';
 import { formatDurationMmSs } from '../../../utils/date';
-import { processFileLinks, registerFileLinkHandler } from '../../../utils/fileLink';
+import { escapeWikilinkPipesForTables, processFileLinks, registerFileLinkHandler } from '../../../utils/fileLink';
 import { replaceImageEmbedsWithHtml } from '../../../utils/imageEmbed';
 import { stripLegacyInterruptIndicator } from '../../../utils/interrupt';
 import { processCodeLinks } from '../../../utils/linkActions';
@@ -73,6 +73,9 @@ function runRendererAction(action: () => Promise<void>): void {
   });
 }
 
+/** Nowa wiadomosc w rozmowie; `prompt` tylko dla pytania, ktore ma byc widoczne. */
+export type MessageArrivalHandler = (prompt: { start: HTMLElement; end: HTMLElement } | null) => void;
+
 export class MessageRenderer {
   private app: App;
   private plugin: FeatureHost;
@@ -86,6 +89,7 @@ export class MessageRenderer {
   private readonly imagePreviewModal = new ImagePreviewModal();
   private isDisposed = false;
   private pendingLayoutScroll: ResizeObserver | null = null;
+  private onArrival: MessageArrivalHandler | null = null;
 
   constructor(
     plugin: FeatureHost,
@@ -131,6 +135,16 @@ export class MessageRenderer {
     if (!this.isDisposed) this.messagesEl.addEventListener('click', this.onReplyImageClick);
   }
 
+  /** Wlasciciel karty decyduje, czy nowa wiadomosc przewija; bez niego zawsze na dol. */
+  setOnArrival(handler: MessageArrivalHandler | null): void {
+    this.onArrival = handler;
+  }
+
+  private arrive(prompt: { start: HTMLElement; end: HTMLElement } | null): void {
+    if (this.onArrival) this.onArrival(prompt);
+    else this.scrollToBottom();
+  }
+
   dispose(): void {
     if (this.isDisposed) return;
     this.isDisposed = true;
@@ -171,17 +185,20 @@ export class MessageRenderer {
    * Adds a new message to the chat during streaming.
    * Returns the message element for content updates.
    */
-  addMessage(msg: ChatMessage): HTMLElement {
+  addMessage(msg: ChatMessage, options: { reveal?: boolean } = {}): HTMLElement {
+    const reveal = msg.role === 'user' && options.reveal !== false;
+    let imagesEl: HTMLElement | null = null;
     // Render images above message bubble for user messages
     if (msg.role === 'user' && msg.images && msg.images.length > 0) {
       this.renderMessageImages(this.messagesEl, msg.images);
+      imagesEl = this.messagesEl.lastElementChild as HTMLElement | null;
     }
 
     // Skip empty bubble for image-only messages
     if (msg.role === 'user') {
       const textToShow = this.getUserMessageTextToShow(msg);
       if (!textToShow) {
-        this.scrollToBottom();
+        this.arrive(reveal && imagesEl ? { start: imagesEl, end: imagesEl } : null);
         const lastChild = this.messagesEl.lastElementChild as HTMLElement;
         return lastChild ?? this.messagesEl;
       }
@@ -210,7 +227,7 @@ export class MessageRenderer {
       }
     }
 
-    this.scrollToBottom();
+    this.arrive(reveal ? { start: imagesEl ?? msgEl, end: msgEl } : null);
     return msgEl;
   }
 
@@ -820,11 +837,11 @@ export class MessageRenderer {
       // after this step, otherwise it would be escaped too.
       const safeMarkdown = linkRemoteImages(escapeRawHtmlTags(renderMarkdown));
       const displayOnlyCodeFences = prepareDisplayOnlyCodeFences(safeMarkdown);
-      const processedMarkdown = replaceImageEmbedsWithHtml(
+      const processedMarkdown = escapeWikilinkPipesForTables(replaceImageEmbedsWithHtml(
         displayOnlyCodeFences.markdown,
         this.app,
         { mediaFolder: this.plugin.settings.mediaFolder }
-      );
+      ));
       await MarkdownRenderer.render(
         this.app,
         processedMarkdown,

@@ -497,7 +497,7 @@
     },
     "enableAutoScroll": {
       "name": "Auto-scroll during streaming",
-      "desc": "Automatically scroll to the bottom as Claude streams responses. Disable to stay at the top and read from the beginning."
+      "desc": "Scroll as Claude streams until your prompt reaches the top, then stay put so you can read. The down arrow follows the reply to the end."
     },
     "deferMathRenderingDuringStreaming": {
       "name": "Defer math rendering during streaming",

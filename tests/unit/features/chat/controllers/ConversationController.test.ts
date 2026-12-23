@@ -25,7 +25,7 @@ function deferred<T>(): {
 
 function createMockDeps(overrides: Record<string, unknown> = {}): ConversationControllerDeps {
   const state = new ChatState();
-  const inputEl = { value: '', focus: jest.fn() } as unknown as HTMLTextAreaElement;
+  const inputEl = { value: '', focus: jest.fn(), dispatchEvent: jest.fn() } as unknown as HTMLTextAreaElement;
   const historyDropdown = createMockEl();
   let welcomeEl: any = createMockEl();
   const messagesEl = createMockEl();
@@ -90,6 +90,8 @@ function createMockDeps(overrides: Record<string, unknown> = {}): ConversationCo
     getLinkedContentController: () => linkedContentController as any,
     getImageContextManager: () => ({
       clearImages: jest.fn(),
+      getAttachedImages: jest.fn().mockReturnValue([]),
+      setImages: jest.fn(),
     }) as any,
     getExternalContextSelector: () => ({
       getExternalContexts: jest.fn().mockReturnValue([]),
@@ -115,6 +117,50 @@ describe('ConversationController', () => {
     (Menu as typeof Menu & { instances: unknown[] }).instances.length = 0;
     deps = createMockDeps();
     controller = new ConversationController(deps);
+  });
+
+  // upstream 34aea721 (#2498)
+  describe('Composer drafts', () => {
+    const conversation = (id: string) => ({
+      id, title: id, messages: [], sessionId: null, createdAt: 1, lastActivityAt: 1,
+    });
+
+    beforeEach(() => {
+      (deps.plugin.switchConversation as jest.Mock).mockImplementation(async (id: string) => conversation(id));
+    });
+
+    it('keeps unsent text with its conversation across a switch and a new chat', async () => {
+      const inputEl = deps.getInputEl();
+      deps.state.currentConversationId = 'draft-a';
+      inputEl.value = 'do A';
+
+      await controller.switchTo('draft-b');
+      expect(inputEl.value).toBe('');
+      inputEl.value = 'do B';
+
+      await controller.createNew();
+      expect(inputEl.value).toBe('');
+
+      await controller.switchTo('draft-a');
+      expect(inputEl.value).toBe('do A');
+      await controller.switchTo('draft-b');
+      expect(inputEl.value).toBe('do B');
+    });
+
+    it('carries text of a never-sent chat, which has no conversation to return to', async () => {
+      deps.state.currentConversationId = null;
+      deps.getInputEl().value = 'bez rozmowy';
+      await controller.switchTo('draft-c');
+      expect(deps.getInputEl().value).toBe('bez rozmowy');
+    });
+
+    it('leaves the composer alone when the switch fails', async () => {
+      (deps.plugin.switchConversation as jest.Mock).mockResolvedValue(null);
+      deps.state.currentConversationId = 'draft-d';
+      deps.getInputEl().value = 'zostaje';
+      await controller.switchTo('gone');
+      expect(deps.getInputEl().value).toBe('zostaje');
+    });
   });
 
   describe('Queue Management', () => {

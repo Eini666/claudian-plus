@@ -29,6 +29,7 @@ import type { MessageRenderer } from '../rendering/MessageRenderer';
 import { cleanupThinkingBlock } from '../rendering/ThinkingBlockRenderer';
 import { createWelcomeElement, renderWelcomeContent } from '../rendering/WelcomeRenderer';
 import { findRewindContext } from '../rewind';
+import { clearComposer, restoreComposerDraft, saveComposerDraft } from '../services/composerDrafts';
 import type { SubagentManager } from '../services/SubagentManager';
 import {
   type ProjectChipsContext,
@@ -266,6 +267,7 @@ export class ConversationController {
       state.isStreaming = false;
 
       // Reset to entry point state - no conversation created yet
+      const leavingConversationId = state.currentConversationId;
       state.currentConversationId = null;
       state.draftProjectId = null;
       state.clearMessages();
@@ -274,7 +276,7 @@ export class ConversationController {
       state.pendingNewSessionPlan = null;
       state.planFilePath = null;
       state.prePlanPermissionMode = null;
-      state.autoScrollEnabled = plugin.settings.enableAutoScroll ?? true;
+      state.resetFollow(plugin.settings.enableAutoScroll ?? true);
       state.hasPendingConversationSave = false;
 
       await this.getExecutionCoordinator()?.bindConversation(null);
@@ -289,6 +291,10 @@ export class ConversationController {
       // Remount StatusPanel to restore state for new conversation
       this.deps.getStatusPanel()?.remount();
 
+      // Niewyslany tekst zostaje przy rozmowie, z ktorej wychodzimy; `force` = rozmowa skasowana.
+      if (leavingConversationId && !force) {
+        saveComposerDraft(leavingConversationId, this.deps.getInputEl(), this.deps.getImageContextManager());
+      }
       this.deps.getInputEl().value = '';
 
       this.deps.getFileContextManager()?.clearAttachments();
@@ -328,7 +334,7 @@ export class ConversationController {
       state.pendingNewSessionPlan = null;
       state.planFilePath = null;
       state.prePlanPermissionMode = null;
-      state.autoScrollEnabled = plugin.settings.enableAutoScroll ?? true;
+      state.resetFollow(plugin.settings.enableAutoScroll ?? true);
       state.hasPendingConversationSave = false;
 
       await this.getExecutionCoordinator()?.bindConversation(null);
@@ -407,10 +413,18 @@ export class ConversationController {
       await this.deps.ensureExecutionForConversation?.(conversation);
       if (this.deps.isDisposed?.()) return;
 
-      this.deps.getInputEl().value = '';
+      const inputEl = this.deps.getInputEl();
+      const images = this.deps.getImageContextManager();
+      // Bez rozmowy zrodlowej (nowy czat, karta w trakcie wczytywania) tekst nie mialby gdzie
+      // wrocic, wiec idzie dalej z karta.
+      if (state.currentConversationId) {
+        saveComposerDraft(state.currentConversationId, inputEl, images);
+        clearComposer(inputEl, images);
+      }
       this.deps.clearQueuedMessage();
 
       this.restoreConversation(conversation);
+      restoreComposerDraft(id, inputEl, images);
 
       this.deps.getHistoryDropdown()?.removeClass('visible');
       this.updateWelcomeVisibility();
@@ -681,7 +695,7 @@ export class ConversationController {
     // Czas z zapisu rozmowy, konto ze stempli w ustawieniach (przezywaja restart Obsidiana).
     state.lastTurn = recallTurn(plugin.settings.cacheTurnStamps, conversation.id, conversation.lastActivityAt);
     state.usage = conversation.usage ?? null;
-    state.autoScrollEnabled = plugin.settings.enableAutoScroll ?? true;
+    state.resetFollow(plugin.settings.enableAutoScroll ?? true);
     state.hasPendingConversationSave = false;
 
     // Clear status panels (auto-hide: panels reappear when agent creates new todos)

@@ -560,7 +560,7 @@ export function buildTabRuntimeUI(
   );
   const contextTray = new ComposerContextTray(dom.contextRowEl, {
     onDidChange: () => {
-      runtimeRef.current()?.renderer.scrollToBottomIfNeeded();
+      if (!shell.state.followHeld) runtimeRef.current()?.renderer.scrollToBottomIfNeeded();
     },
   });
   options.registerCleanup('tab composer context tray', () => contextTray.destroy());

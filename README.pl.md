@@ -282,6 +282,17 @@ Register-ScheduledTask -TaskName 'Konta Claude Code' -Action $action -Trigger $t
 
 Od `1.0.0` Claudian Plus ma własne numery wersji. Wcześniejsze wydania miały numery `2.2.6-plus.N`.
 
+**1.6.1** (2026-12-23):
+- Przewijanie w trakcie odpowiedzi: widok jedzie za tekstem, aż Twoje pytanie dojdzie do górnej krawędzi,
+  potem stoi i czytasz w swoim tempie. Strzałka w dół po prawej włącza podążanie do końca odpowiedzi.
+- Niewysłany tekst, obrazki i długie wklejki zostają przy swojej rozmowie i wracają po jej otwarciu, także
+  po zamknięciu karty (do zamknięcia Obsidiana).
+- Zamknięcie albo przeładowanie Obsidiana kończy procesy Claude Code, także te z zadaniami w tle.
+- Agent w tle nie wisi już jako „działa” po przerwaniu tury.
+- Obrazek w odpowiedzi nie zawiesza rozmowy, a link z aliasem nie rozwala tabeli.
+- Auto-archiwizacja pomija rozmowy należące do projektów.
+- Kliknięcie linku w trakcie rozmowy głosowej nie powinno już jej rozłączać.
+
 **1.6.0** (2026-12-21):
 - Rozmowa głosowa z Claude: przycisk słuchawki zaczyna i kończy rozmowę na bieżącej sesji (też `/voice call`
   i `/voice hangup`). Obie strony rozmowy widać na czacie na żywo i po ponownym otwarciu sesji.

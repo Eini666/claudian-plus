@@ -39,6 +39,7 @@ jest.mock('@/utils/imageEmbed', () => ({
   replaceImageEmbedsWithHtml: jest.fn().mockImplementation((md: string) => md),
 }));
 jest.mock('@/utils/fileLink', () => ({
+  escapeWikilinkPipesForTables: jest.fn().mockImplementation((md: string) => md),
   processFileLinks: jest.fn(),
   registerFileLinkHandler: jest.fn().mockImplementation(() => jest.fn()),
 }));

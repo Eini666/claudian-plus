@@ -1,6 +1,7 @@
 import { Notice } from 'obsidian';
 
 import type { FeatureHost } from '../../FeatureHost';
+import { saveComposerDraft } from '../services/composerDrafts';
 import type {
   AssembledTabRuntime,
   TabRuntimeCleanupFailure,
@@ -158,6 +159,12 @@ async function destroyTabOnce(tab: AssembledTabRuntime): Promise<void> {
     } catch {
       new Notice('Background task state could not be saved before closing the tab.');
     }
+  }
+  const draftConversationId = tab.state.currentConversationId ?? tab.conversationId;
+  if (draftConversationId) {
+    await captureTeardownFailure(cleanupFailures, 'tab composer draft', () => (
+      saveComposerDraft(draftConversationId, tab.dom.inputEl, tab.ui.imageContextManager)
+    ));
   }
   await captureTeardownFailure(
     cleanupFailures,

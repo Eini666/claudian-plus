@@ -26,6 +26,7 @@ export class NavigationSidebar {
   private mutationObserver: MutationObserver | null = null;
   private pendingVisibilityFrame: ScheduledAnimationFrame | null = null;
   private isVisible: boolean | null = null;
+  private lastView: { height: number; below: number; unread: boolean } | null = null;
   private onScrollIntent: ((intent: NavigationScrollIntent) => void) | null = null;
 
   constructor(
@@ -128,8 +129,16 @@ export class NavigationSidebar {
   }
 
   private applyVisibility(): void {
-    const { scrollHeight, clientHeight } = this.messagesEl;
-    const isScrollable = scrollHeight > clientHeight + 50; // Small buffer
+    const { scrollTop, scrollHeight, clientHeight } = this.messagesEl;
+    // upstream 77122c98 (#2414): przewijanie zmienia tylko odleglosc od konca, rozwiniecie bloku
+    // powyzej tylko wysokosc; nowa tresc ponizej zmienia jedno i drugie.
+    const below = scrollHeight - clientHeight - scrollTop;
+    const previous = this.lastView;
+    const unread = below > 1 && previous !== null && (previous.unread
+      || (scrollHeight > previous.height && below > previous.below + 1));
+    if (clientHeight > 0) this.lastView = { height: scrollHeight, below, unread };
+    this.container.classList.toggle('has-new-content', unread);
+    const isScrollable = unread || scrollHeight > clientHeight + 50; // Small buffer
     this.tocBtn.classList.remove('claudian-hidden');
     if (this.isVisible === isScrollable) return;
     this.isVisible = isScrollable;

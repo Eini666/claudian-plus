@@ -15,6 +15,7 @@ import {
   providerOutputEventToStreamChunk,
 } from '../controllers/StreamController';
 import type { ChatExecutionEventContext } from '../execution/ChatExecutionCoordinator';
+import { pinTranscript } from '../rendering/transcriptFollow';
 import { switchAccountOnLimit } from '../services/limitAutoSwitch';
 import { markLimitReached } from '../services/limitWait';
 import { getTabProviderId } from './providerResolution';
@@ -335,7 +336,7 @@ async function renderAutoTriggeredTurn(
       tab.state.currentTextEl = previousTextEl;
       tab.state.currentTextContent = previousTextContent;
       tab.state.currentThinkingState = previousThinkingState;
-      tab.renderer.scrollToBottom();
+      pinTranscript(tab.dom.messagesEl, tab.state);
     }
   }
   return hasVisibleContent;

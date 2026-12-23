@@ -82,7 +82,9 @@ function createImageHtml(
   const alt = escapeHtml(altText || file.basename);
   const style = buildStyleAttribute(altText);
 
-  return `<span class="claudian-embedded-image"><img src="${escapeHtml(src)}" alt="${alt}" loading="lazy"${style}></span>`;
+  // upstream 6906059a (#2313): not lazy. Obsidian's render waits for every incomplete image, and a
+  // lazy image that is hidden, detached or far offscreen can stay deferred and block the reply's render.
+  return `<span class="claudian-embedded-image"><img src="${escapeHtml(src)}" alt="${alt}"${style}></span>`;
 }
 
 function createFallbackHtml(wikilink: string): string {

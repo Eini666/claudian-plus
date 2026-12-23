@@ -14,6 +14,7 @@ import { NavigationController } from '../../controllers/NavigationController';
 import { SelectionController } from '../../controllers/SelectionController';
 import { StreamController } from '../../controllers/StreamController';
 import { MessageRenderer } from '../../rendering/MessageRenderer';
+import { pinTranscript } from '../../rendering/transcriptFollow';
 import { getTabProviderId } from '../providerResolution';
 import {
   handleForkAll,
@@ -114,6 +115,16 @@ export function buildTabRuntimeControllers(
     () => getTabCapabilities(runtimeRef.requirePublished(), plugin),
   );
   options.registerCleanup('tab message renderer', () => renderer.dispose());
+  renderer.setOnArrival(prompt => {
+    const { state } = shell;
+    if (prompt) {
+      state.resetFollow(plugin.settings.enableAutoScroll ?? true);
+      state.followPrompt = prompt;
+      // Wylaczone podazanie tez pokazuje wlasnie wyslana wiadomosc.
+      if (!state.autoScrollEnabled) renderer.scrollToBottom();
+    }
+    pinTranscript(dom.messagesEl, state);
+  });
 
   const selectionController = new SelectionController(
     plugin.app,
